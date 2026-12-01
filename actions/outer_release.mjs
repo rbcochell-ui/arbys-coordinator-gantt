@@ -2,11 +2,11 @@
 // private customer bundle until a separate release review changes the state.
 export const OUTER_RELEASE = Object.freeze({
   state: 'RELEASED',
-  outerSha256: 'cd72419c76d5e4614b71e450630f2fafe33aacd12badcbc716133a56caa06a8d',
-  innerSha256: 'e53ff6c9968a30a2d0acc1be86e3f5856c2f9d0de57296b3f5956fac0602e283',
-  sidecarSha256: '21002e1ddc9e94f07cbc689810815d3e4bce8d78901c99200a7cefcc1edd29a5',
-  chartCipherSha256: '5a94e1774d425bb9cffc3d52fb481369dcc7266fba5ed0a6a225e14178653f7c',
-  auditSha256: '6c56618ee37ae3f594e1271b36619c216105d20241ca769c8af82ed75dd53005',
+  outerSha256: '15d767459ba62ccd10b0a15ed2675b554e26660ab3fd19f0d38c881be5ddff93',
+  innerSha256: '8eb3a163d6e4b1d2cf73d3d37c84fce0eb7f126b73832c0406c0d6dcb99a8087',
+  sidecarSha256: '6f26120617a626b37f563065e68cbc92abb8a0362d919c791ab6201b6705edfc',
+  chartCipherSha256: 'ac0a81a26be9994a2293859a438b1c296296da43f725cece9b9c406a9134253a',
+  auditSha256: '20bd1a360059538bd1cff07698441874427a12db9df98c6c2d4bed456f5ece30',
   sourceAsOfUtc: '2026-11-24T06:59:07Z',
   validUntilUtc: '2026-12-24T06:59:07Z',
   entryCount: 39,

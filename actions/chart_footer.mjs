@@ -1,9 +1,9 @@
 // Display-only corrections for the one reviewed encrypted chart. The original
 // decrypted bytes remain the action source and must match the chart envelope.
 const SOURCE_SHA256 =
-  '820f49e495ab0d7144dc0f3d232258427d3579254c84cd5886bc56d89bd14bb1';
+  '448577252c8b7792154a5324b4505e6f6d0ee217f5d6d9dbd58601b3ff6bc81b';
 const DISPLAY_SHA256 =
-  '653aacfeba4a9e204730c693e30457fedd7a7426424cad05f716db3bde6101df';
+  'a0b9d9287b85ff213160276e20bb1cb622fbc21a43cd707c7ff7465369b460ea';
 const OLD_FOOTER = '<span>Source fields are snapshots. The two draft actions require the authenticated coordinator app and guarded backend. Nothing sends automatically.</span>';
 const CURRENT_FOOTER = '<span>Source fields are snapshots. When a draft button is available, use Coordinator actions above to copy the full message, open Outlook, paste it, and verify recipients, links, and current Thirsty details before you send. Nothing sends automatically.</span>';
 const DISPLAY_EDITS = Object.freeze([
