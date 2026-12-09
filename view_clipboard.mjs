@@ -534,7 +534,12 @@ async function open() {
       return;
     }
 
-    const displayedHtml = await renderReviewedChartFooter(html);
+    let displayedHtml = html;
+    try {
+      displayedHtml = await renderReviewedChartFooter(html);
+    } catch {
+      displayedHtml = html;
+    }
     if (generation !== openGeneration) return;
     chartKey = handoff.key;
     chartHtml = html;

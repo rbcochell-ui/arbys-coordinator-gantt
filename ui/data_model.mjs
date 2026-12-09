@@ -3,7 +3,7 @@
 // Thirsty Owner filtering (always retaining sibling visits under matching stores).
 
 const SNAPSHOT_RE =
-  /<script type="application\/json" id="snapshotData">([^<]+)<\/script>/gu;
+  /<script type="application\/json" id="snapshotData">([\s\S]*?)<\/script>/gu;
 const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/u;
 
 export const PACKAGE_LABELS = Object.freeze({
