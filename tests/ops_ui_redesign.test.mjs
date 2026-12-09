@@ -81,3 +81,10 @@ test('Excel CSV export outputs UTF-8 BOM and expected columns', () => {
   assert.match(csv, /Store Number,Store Name,City,State,ACN/);
   assert.match(csv, /9100103/);
 });
+
+test('Thirsty URL uses runtime-extracted Lightning origin from decrypted chart HTML', () => {
+  const html = `<!doctype html><html><body><a href="https://example-org.lightning.force.com/lightning/r/WorkOrder/0WO123/view">x</a><script type="application/json" id="snapshotData">${JSON.stringify(snapshot)}</script></body></html>`;
+  const m = buildOpsModel(html, '2026-12-09');
+  const wo = m.allWorkOrders.find(w => w.number === '9100103');
+  assert.equal(wo.thirstyUrl, `https://example-org.lightning.force.com/lightning/r/WorkOrder/${wo.id}/view`);
+});

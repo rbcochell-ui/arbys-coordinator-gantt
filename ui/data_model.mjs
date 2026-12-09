@@ -198,8 +198,22 @@ export function resolveRecipients(wo, project, providerDirectory = {}) {
   };
 }
 
+export function extractThirstyOrigin(htmlOrObj) {
+  if (typeof htmlOrObj === 'string') {
+    const lightning = htmlOrObj.match(/https:\/\/[a-z0-9-]+\.lightning\.force\.com/iu);
+    if (lightning) return lightning[0];
+    const mySf = htmlOrObj.match(/https:\/\/([a-z0-9-]+)\.my\.salesforce\.com/iu);
+    if (mySf) return `https://${mySf[1]}.lightning.force.com`;
+  }
+  if (htmlOrObj && typeof htmlOrObj === 'object' && typeof htmlOrObj.thirstyBaseUrl === 'string') {
+    return htmlOrObj.thirstyBaseUrl.replace(/\/+$/u, '');
+  }
+  return '';
+}
+
 export function buildOpsModel(htmlOrObj, todayOverride = null) {
   const snapshot = extractSnapshot(htmlOrObj);
+  const thirstyOrigin = extractThirstyOrigin(htmlOrObj) || extractThirstyOrigin(snapshot);
   const todayIso = parseIsoDate(todayOverride) ? todayOverride
     : (parseIsoDate(snapshot.asOfDate) ? snapshot.asOfDate : new Date().toISOString().slice(0, 10));
   const providerDirectory = snapshot.providerDirectory ?? {};
@@ -241,7 +255,8 @@ export function buildOpsModel(htmlOrObj, todayOverride = null) {
           confirmedAppointment: Boolean(wo.confirmedAppointment),
           onHold: isHoldFlag(wo),
           notes: wo.notes || '',
-          thirstyUrl: wo.id ? `https://coca-cola.lightning.force.com/lightning/r/WorkOrder/${wo.id}/view` : '',
+          thirstyUrl: wo.thirstyUrl || wo.url || wo.recordUrl ||
+            (wo.id && thirstyOrigin ? `${thirstyOrigin}/lightning/r/WorkOrder/${wo.id}/view` : ''),
           customerTracker: rawProject.customerTracker ?? {
             eligible: false,
             heldReason: 'No released customer tracker binding for this project yet.',
