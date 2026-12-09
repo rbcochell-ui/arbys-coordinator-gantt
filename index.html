@@ -3,7 +3,8 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-3XslmDyW1hzYrl+IMRrtGot/GL5tq8BrIFrrlmZkUL8=' 'sha256-l8ovGqiondMEExIbos76CTyrXUOggkDE2TPbqjMaG08=' 'sha256-eSQQE+hZ0LAov2e3EOiTJbCDPnY9va73Sw9e+SHRSU8='; style-src 'unsafe-inline'; connect-src 'self'; frame-src 'self' about:; img-src 'none'; font-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'; worker-src 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-3XslmDyW1hzYrl+IMRrtGot/GL5tq8BrIFrrlmZkUL8=' 'sha256-l8ovGqiondMEExIbos76CTyrXUOggkDE2TPbqjMaG08=' 'sha256-eSQQE+hZ0LAov2e3EOiTJbCDPnY9va73Sw9e+SHRSU8='; style-src 'self' 'unsafe-inline'; connect-src 'self'; frame-src 'self' about:; img-src 'none'; font-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'; worker-src 'none'">
+  <link rel="stylesheet" href="./ui/styles.css">
   <meta name="robots" content="noindex,nofollow,noarchive">
   <meta name="referrer" content="no-referrer">
   <title>Arby’s coordinator timeline</title>
@@ -73,6 +74,95 @@
     <h1>Opening coordinator timeline</h1>
     <p>This link needs its complete private address.</p>
   </main>
+
+  <!-- Redesigned Arby's Coordinator Operations Command Center -->
+  <div id="opsShell" hidden>
+    <header class="ops-topbar">
+      <div class="ops-brand">
+        <span class="brand-dot" aria-hidden="true"></span>
+        <h1>Arby’s Coordinator Operations</h1>
+        <span id="opsFreshness" class="freshness-pill">Loading source dates…</span>
+      </div>
+      <div class="ops-top-actions">
+        <button id="opsManualEmail" type="button" class="btn-top">Manual WO Email</button>
+        <button id="opsExportExcel" type="button" class="btn-top primary">Export Excel (Cutoff)</button>
+        <button id="opsToggleClassic" type="button" class="btn-top" hidden>Classic Chart</button>
+      </div>
+    </header>
+
+    <section class="ops-controls" aria-label="Timeline filters and date range">
+      <div class="ctrl-group">
+        <label for="opsSearch">Search</label>
+        <input id="opsSearch" type="search" placeholder="Store #, ACN, WO #, city, SP…">
+      </div>
+      <div class="ctrl-group">
+        <label for="opsOwner">Thirsty Owner</label>
+        <select id="opsOwner"><option value="">All Thirsty Owners</option></select>
+      </div>
+      <div class="ctrl-group">
+        <label>Window</label>
+        <div class="preset-btns" role="group" aria-label="Date range presets">
+          <button type="button" class="preset-btn" data-preset="this_week">This Week</button>
+          <button type="button" class="preset-btn" data-preset="next_14">Next 14d</button>
+          <button type="button" class="preset-btn" data-preset="next_30">Next 30d</button>
+          <button type="button" class="preset-btn active" data-preset="window_45">-14d / +30d</button>
+        </div>
+      </div>
+      <div class="ctrl-group">
+        <label for="opsStartDate">From</label>
+        <input id="opsStartDate" type="date">
+        <label for="opsEndDate">To</label>
+        <input id="opsEndDate" type="date">
+      </div>
+      <div class="ctrl-group">
+        <label for="opsZoom">Scale</label>
+        <select id="opsZoom">
+          <option value="day" selected>Daily</option>
+          <option value="week">Weekly</option>
+        </select>
+      </div>
+    </section>
+
+    <section id="opsKpiStrip" class="kpi-strip" aria-label="Problem triage counts"></section>
+
+    <div class="ops-main">
+      <div class="gantt-scroll">
+        <div class="gantt-legend" aria-label="Timeline legend">
+          <span class="legend-item"><span class="legend-swatch sw-q24"></span> FORM Q24 (Requested)</span>
+          <span class="legend-item"><span class="legend-swatch sw-overdue"></span> Overdue</span>
+          <span class="legend-item"><span class="legend-swatch sw-blocked"></span> Blocked / Hold</span>
+          <span class="legend-item"><span class="legend-swatch sw-unconf"></span> Unconfirmed Appt</span>
+          <span class="legend-item"><span class="legend-swatch sw-ontrack"></span> Scheduled</span>
+          <span class="legend-item"><span class="legend-swatch sw-complete"></span> Confirmed / Complete</span>
+          <span class="legend-item">Click any visit pill to inspect details, open Thirsty, or copy an Outlook email.</span>
+        </div>
+        <div id="opsBoard" role="region" aria-label="Coordinator Gantt timeline"></div>
+      </div>
+
+      <aside id="opsDrawer" class="detail-drawer" aria-label="Work order details and email" hidden>
+        <div class="drawer-header">
+          <div>
+            <h2 id="drawerTitle">Work Order</h2>
+            <div id="drawerSubtitle" style="font-size:12px;color:var(--text-muted);margin-top:2px"></div>
+          </div>
+          <button id="drawerClose" type="button" class="drawer-close" aria-label="Close drawer">✕</button>
+        </div>
+        <div class="drawer-tabs">
+          <button id="drawerTabDetail" type="button" class="drawer-tab active">Details</button>
+          <button id="drawerTabEmail" type="button" class="drawer-tab">Email Provider</button>
+          <button id="drawerTabCustomer" type="button" class="drawer-tab">Customer URL</button>
+        </div>
+        <div id="drawerBody" class="drawer-body"></div>
+      </aside>
+    </div>
+
+    <details class="info-popover">
+      <summary>About data freshness, privacy &amp; Outlook handoff</summary>
+      <p style="margin:6px 0 0">Emails open in Outlook Web with To and Subject prefilled; paste the copied body and verify recipients, dates, and links before sending. This page never sends email or writes to Thirsty automatically.</p>
+    </details>
+  </div>
+
+  <!-- Legacy workspace kept hidden unless Classic Chart toggle is used -->
   <div id="workspace" hidden>
     <header id="actionBar">
       <strong>Coordinator actions</strong>

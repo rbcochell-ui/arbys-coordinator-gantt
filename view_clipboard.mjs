@@ -22,6 +22,7 @@ import {clipboardPayload} from './actions/clipboard_payload.mjs';
 import {writeClipboardPayload} from './actions/clipboard_writer.mjs';
 import {createProviderTemplatePage} from
   './actions/provider_template_page.mjs';
+import {mountOpsCommandCenter} from './ui/app.mjs';
 
 const $ = id => document.getElementById(id);
 const status = $('status');
@@ -490,8 +491,17 @@ async function open() {
   status.querySelector('h1').textContent = 'Opening coordinator timeline';
   status.querySelector('p').textContent = 'Checking the complete private link.';
   try {
-    const handoff = parseExternalBrowserHref(window.location.href);
-    const dataUrl = new URL('./data/gantt.enc.json', window.location.href);
+    const loc = new URL(window.location.href);
+    const isLocalHost = loc.hostname === '127.0.0.1' || loc.hostname === 'localhost';
+    const isPreview = isLocalHost && loc.searchParams.get('preview') === '1';
+    const cleanHref = isPreview
+      ? `${loc.origin}${loc.pathname}${loc.hash}`
+      : window.location.href;
+    const handoff = parseExternalBrowserHref(cleanHref);
+    const dataUrl = new URL(
+      isPreview ? './.dev-preview/preview.enc.json' : './data/gantt.enc.json',
+      window.location.href
+    );
     dataUrl.searchParams.set('fresh', String(Date.now()));
     const response = await fetch(dataUrl, {
       cache: 'no-store', credentials: 'omit', redirect: 'error'});
@@ -499,6 +509,31 @@ async function open() {
     const body = await response.text();
     if (body.length > 1_700_000) throw new Error('Encrypted chart too large');
     const html = await decryptGantt(JSON.parse(body), handoff.key);
+    if (generation !== openGeneration) return;
+
+    // Mount the redesigned native Operations Command Center first
+    const opsShell = $('opsShell');
+    const classicToggle = $('opsToggleClassic');
+    let mountedOps = false;
+    try {
+      mountOpsCommandCenter(html, {
+        onToggleClassic: () => {
+          if (opsShell) opsShell.hidden = true;
+          workspace.hidden = false;
+        },
+      });
+      mountedOps = true;
+    } catch {
+      mountedOps = false;
+    }
+
+    if (isPreview && mountedOps) {
+      status.hidden = true;
+      workspace.hidden = true;
+      if (classicToggle) classicToggle.hidden = true;
+      return;
+    }
+
     const displayedHtml = await renderReviewedChartFooter(html);
     if (generation !== openGeneration) return;
     chartKey = handoff.key;
@@ -529,7 +564,12 @@ async function open() {
     frame.srcdoc = displayedHtml;
     armBridge();
     frame.hidden = false;
-    workspace.hidden = false;
+    if (mountedOps) {
+      workspace.hidden = true;
+      if (classicToggle) classicToggle.hidden = false;
+    } else {
+      workspace.hidden = false;
+    }
     status.hidden = true;
   } catch {
     if (generation === openGeneration) unavailable(!window.location.hash);
