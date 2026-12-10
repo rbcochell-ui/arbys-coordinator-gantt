@@ -76,8 +76,13 @@ export function extractSnapshot(htmlOrObj) {
   return parsed;
 }
 
-export function isCompletedStatus(status) {
+export function isCompletedStatus(status, wo = null, todayIso = null) {
+  if (wo?.effectiveCompleted === true || wo?.allMilestonesComplete === true) return true;
+  const actualMs = parseIsoDate(wo?.actualCompletionDate || wo?.nativeFields?.['Actual Activity Completion']);
+  const todayMs = parseIsoDate(todayIso);
+  if (actualMs !== null && todayMs !== null && actualMs <= todayMs) return true;
   const s = String(status ?? '').toLowerCase();
+  if (s.includes('closeout')) return false;
   return s.includes('complete') || s.includes('closed') || s.includes('cancel');
 }
 
@@ -94,7 +99,7 @@ export function isHoldFlag(wo) {
 export function classifyWorkOrder(wo, project, todayIso) {
   const todayMs = parseIsoDate(todayIso);
   const spMs = parseIsoDate(wo.spActivityDate);
-  const complete = isCompletedStatus(wo.status);
+  const complete = isCompletedStatus(wo.status, wo, todayIso);
   const onHold = isHoldFlag(wo);
   const missingIdentity = !project.formStore && !wo.woStore && !wo.acn;
 
