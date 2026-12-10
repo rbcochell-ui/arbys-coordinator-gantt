@@ -308,6 +308,52 @@ export function buildOpsModel(htmlOrObj, todayOverride = null) {
         allWorkOrders.push(normalizedWo);
       }
     }
+
+    // RED FLAG: FORM submission with requested date (or recent intake) and ZERO Thirsty Work Orders
+    if (workOrders.length === 0 && (formQ24 || rawProject.formSubmittedAt)) {
+      const syntheticId = `FORM_NO_WO_${rawProject.caseKey || rawProject.formStore || projects.length}`;
+      const owner = 'Unassigned (Needs WO)';
+      owners.add(owner);
+      const alertWo = {
+        id: syntheticId,
+        shortId: syntheticId,
+        number: 'NO WO YET',
+        caseNumber: '',
+        caseKey: rawProject.caseKey ?? '',
+        storeNumber: rawProject.formStore || 'Unknown',
+        storeName: rawProject.storeName || (rawProject.formStore ? `Arby's #${rawProject.formStore}` : 'Unknown Store'),
+        city: rawProject.city || '',
+        state: rawProject.state || '',
+        acn: rawProject.acn || '',
+        packageCode: rawProject.packageCode || '',
+        packageLabel: rawProject.packageLabel || PACKAGE_LABELS[rawProject.packageCode] || '',
+        installType,
+        llcGroup,
+        type: 'FORM Request (No WO)',
+        status: 'No Work Order Created',
+        owner,
+        agentCode: '',
+        assignedSpName: 'Unassigned',
+        formQ24,
+        spActivityDate: null,
+        confirmedAppointment: false,
+        onHold: false,
+        notes: rawProject.formNotes || `FORM submitted ${rawProject.formSubmittedAt || ''}. Requested service date: ${formQ24 || 'TBD'}.`,
+        thirstyUrl: '',
+        customerTracker: rawProject.customerTracker ?? {
+          eligible: false,
+          heldReason: 'FORM request received — create Thirsty Case & Work Orders first.',
+        },
+        recipients: {to: [], cc: [], source: 'No WO/SP assigned yet — create Work Order in Thirsty', verified: false},
+        problemKey: 'overdue',
+        severity: 0,
+        badge: 'Needs WO Setup',
+        nextAction: `Create Thirsty Case & Work Orders (FORM requested ${formQ24 || 'TBD'})`,
+        reason: `FORM.com request submitted ${rawProject.formSubmittedAt || 'recently'} with requested date ${formQ24 || 'TBD'}, but zero Thirsty work orders exist yet.`,
+      };
+      workOrders.push(alertWo);
+      allWorkOrders.push(alertWo);
+    }
     workOrders.sort((a, b) => (a.spActivityDate || '9999-99-99').localeCompare(b.spActivityDate || '9999-99-99'));
     const worstSeverity = workOrders.length
       ? Math.min(...workOrders.map(w => w.severity))
@@ -404,14 +450,15 @@ export function filterOpsModel(model, filters = {}) {
       if (!hasProblem) continue;
     }
 
-    // Date-range filter
+    // Date-range filter: always keep red-flag "Needs WO Setup" FORM requests visible when viewing All or Overdue
     if (startMs !== null || endMs !== null) {
       const anyInWindow = inRange(project.formQ24) ||
         project.workOrders.some(w => inRange(w.spActivityDate));
+      const hasNeedsWoSetup = project.workOrders.some(w => w.badge === 'Needs WO Setup');
       const hasUrgentUndated = project.workOrders.some(w =>
         !w.spActivityDate && (w.problemKey === 'needs_scheduling' || w.problemKey === 'blocked')
       );
-      if (!anyInWindow && !(problem !== 'all' && hasUrgentUndated)) continue;
+      if (!anyInWindow && !hasNeedsWoSetup && !(problem !== 'all' && hasUrgentUndated)) continue;
     }
 
     filteredProjects.push({
