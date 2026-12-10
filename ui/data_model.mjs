@@ -309,8 +309,12 @@ export function buildOpsModel(htmlOrObj, todayOverride = null) {
       }
     }
 
-    // RED FLAG: FORM submission with requested date (or recent intake) and ZERO Thirsty Work Orders
-    if (workOrders.length === 0 && (formQ24 || rawProject.formSubmittedAt)) {
+    // RED FLAG: FORM submission with UPCOMING requested date (>= today) and ZERO Thirsty Work Orders.
+    // Past 0-WO FORM submissions (e.g. May/Sept relics) are historical/done and stay out of the active Gantt.
+    const todayMs = parseIsoDate(todayIso);
+    const q24Ms = parseIsoDate(formQ24);
+    const isUpcomingOrRecentForm = q24Ms !== null && todayMs !== null && q24Ms >= todayMs;
+    if (workOrders.length === 0 && isUpcomingOrRecentForm) {
       const syntheticId = `FORM_NO_WO_${rawProject.caseKey || rawProject.formStore || projects.length}`;
       const owner = 'Unassigned (Needs WO)';
       owners.add(owner);
@@ -388,6 +392,8 @@ export function buildOpsModel(htmlOrObj, todayOverride = null) {
   return {
     asOfDate: snapshot.asOfDate || todayIso,
     todayIso,
+    thirstyOrigin,
+    thirstyReportUrl: thirstyOrigin ? `${thirstyOrigin}/lightning/r/Report/00OTN00000QmGoH2AV/view` : '',
     sources: snapshot.sources ?? {
       thirstyWoAsOf: snapshot.asOfDate || todayIso,
       formSnapshotAsOf: snapshot.asOfDate || todayIso,

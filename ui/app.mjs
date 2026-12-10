@@ -35,6 +35,7 @@ export function mountOpsCommandCenter(htmlOrSnapshot, options = {}) {
   const board = $('opsBoard');
   const exportBtn = $('opsExportExcel');
   const manualEmailBtn = $('opsManualEmail');
+  const thirstyReportLink = $('opsThirstyReport');
   const classicToggle = $('opsToggleClassic');
   const drawer = $('opsDrawer');
   const drawerTitle = $('drawerTitle');
@@ -61,9 +62,13 @@ export function mountOpsCommandCenter(htmlOrSnapshot, options = {}) {
     templateKind: 'auto', // 'auto' | 'parts' | 'followup'
   };
 
-  // Populate freshness pill
+  // Populate freshness pill & direct Thirsty Report button
   if (freshness) {
-    freshness.textContent = `Thirsty WO: ${model.sources.thirstyWoAsOf} · FORM: ${model.sources.formSnapshotAsOf}`;
+    freshness.textContent = `Last Refresh — Thirsty WOs: ${model.sources.thirstyWoAsOf} · FORM: ${model.sources.formSnapshotAsOf}`;
+  }
+  if (thirstyReportLink && model.thirstyReportUrl) {
+    thirstyReportLink.href = model.thirstyReportUrl;
+    thirstyReportLink.hidden = false;
   }
 
   // Populate Thirsty Owner, Install Type, and LLC dropdowns
