@@ -88,3 +88,18 @@ test('Thirsty URL uses runtime-extracted Lightning origin from decrypted chart H
   const wo = m.allWorkOrders.find(w => w.number === '9100103');
   assert.equal(wo.thirstyUrl, `https://example-org.lightning.force.com/lightning/r/WorkOrder/${wo.id}/view`);
 });
+
+test('Install Type and LLC dropdown filters isolate matching stores cleanly', () => {
+  assert.ok(model.installTypes.includes('Water Filter (3M IC 46364)'));
+  assert.ok(model.installTypes.includes('692 · Single Drive-Thru Dispenser'));
+  assert.ok(model.llcGroups.includes('Corporate (SYBRA)'));
+  assert.ok(model.llcGroups.includes('Flynn Franchise'));
+
+  const onlyFilters = filterOpsModel(model, {installType: 'Water Filter (3M IC 46364)'});
+  assert.equal(onlyFilters.projects.length, 1);
+  assert.equal(onlyFilters.projects[0].storeNumber, '0412');
+
+  const onlySybra = filterOpsModel(model, {llc: 'Corporate (SYBRA)'});
+  assert.equal(onlySybra.projects.length, 1);
+  assert.equal(onlySybra.projects[0].storeNumber, '0412');
+});

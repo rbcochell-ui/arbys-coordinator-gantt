@@ -169,7 +169,7 @@ export function renderGanttBoard(container, state, callbacks) {
           <div class="gantt-col-store store-meta">
             <div class="store-title-row">
               <strong>${esc(project.storeName)}</strong>
-              ${project.packageCode ? `<span class="pkg-chip" title="${esc(project.packageLabel)}">${esc(project.packageCode)} · ${esc(project.packageLabel)}</span>` : ''}
+              ${project.installType ? `<span class="pkg-chip" title="${esc(project.installType)}">${esc(project.installType)}</span>` : ''}
               ${primaryBadge}
             </div>
             <div class="store-sub-row">

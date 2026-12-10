@@ -13,8 +13,32 @@ export const PACKAGE_LABELS = Object.freeze({
   '692': 'Single Drive-Thru Dispenser',
   '694': 'Single Lobby Dispenser',
   '675': 'No Equipment',
-  'FILTER': '3M Water Filter (IC 46364)',
+  'FILTER': 'Water Filter (3M IC 46364)',
 });
+
+export function formatInstallType(packageCode, packageLabel, branch = '', workOrders = []) {
+  const code = String(packageCode ?? '').trim().toUpperCase();
+  const label = String(packageLabel ?? '').trim();
+  const hasFilter = code === 'FILTER' ||
+    label.toLowerCase().includes('filter') ||
+    workOrders.some(w => String(w?.type ?? '').toLowerCase().includes('filter'));
+  if (hasFilter) return 'Water Filter (3M IC 46364)';
+  if (code && (label || PACKAGE_LABELS[code])) {
+    return `${code} · ${label || PACKAGE_LABELS[code]}`;
+  }
+  if (label) return label;
+  if (String(branch).toLowerCase() === 'new_store') {
+    return '678 · Full Conversion (New Store)';
+  }
+  return 'Existing Store Refresh';
+}
+
+export function normalizeLlcLabel(rawProject) {
+  const raw = String(
+    rawProject?.llcGroup || rawProject?.ownershipType || rawProject?.franchisee || ''
+  ).trim();
+  return raw || 'Unclassified LLC';
+}
 
 export function parseIsoDate(value) {
   if (typeof value !== 'string' || !ISO_DATE_RE.test(value)) return null;
@@ -218,19 +242,33 @@ export function buildOpsModel(htmlOrObj, todayOverride = null) {
     : (parseIsoDate(snapshot.asOfDate) ? snapshot.asOfDate : new Date().toISOString().slice(0, 10));
   const providerDirectory = snapshot.providerDirectory ?? {};
   const owners = new Set();
+  const installTypes = new Set();
+  const llcGroups = new Set();
   const projects = [];
   const allWorkOrders = [];
 
   for (const rawProject of snapshot.projects) {
+    const rawWos = (rawProject.cases ?? []).flatMap(c => c?.workOrders ?? []);
+    const installType = formatInstallType(
+      rawProject.packageCode, rawProject.packageLabel, rawProject.branch, rawWos
+    );
+    const llcGroup = normalizeLlcLabel(rawProject);
+    const formQ24 = parseIsoDate(rawProject.formQ24)
+      ? rawProject.formQ24
+      : (parseIsoDate(rawProject.requestedDate) ? rawProject.requestedDate : null);
+    installTypes.add(installType);
+    llcGroups.add(llcGroup);
+
     const workOrders = [];
     for (const oneCase of (rawProject.cases ?? [])) {
       for (const wo of (oneCase.workOrders ?? [])) {
         const agentCode = normalizeAgentCode(
           wo.assignedSpAgentCode || wo.nativeFields?.['Assigned SP - Name'] || ''
         );
-        const owner = String(wo.owner || wo.nativeFields?.['Thirsty Owner'] || 'Unassigned').trim();
+        const owner = String(wo.owner || wo.nativeFields?.['Owner: Full Name'] || wo.nativeFields?.['Thirsty Owner'] || 'Unassigned').trim();
         if (owner) owners.add(owner);
-        const classification = classifyWorkOrder(wo, rawProject, todayIso);
+        const projForClassify = {...rawProject, formQ24};
+        const classification = classifyWorkOrder(wo, projForClassify, todayIso);
         const recipients = resolveRecipients(wo, rawProject, providerDirectory);
         const normalizedWo = {
           id: wo.id,
@@ -245,16 +283,18 @@ export function buildOpsModel(htmlOrObj, todayOverride = null) {
           acn: wo.acn || wo.nativeFields?.ACN || '',
           packageCode: rawProject.packageCode || '',
           packageLabel: rawProject.packageLabel || PACKAGE_LABELS[rawProject.packageCode] || '',
+          installType,
+          llcGroup,
           type: wo.type || 'Work Order',
           status: wo.status || 'Unknown',
           owner,
           agentCode,
           assignedSpName: wo.assignedSpName || wo.nativeFields?.['Assigned SP - Name'] || agentCode,
-          formQ24: parseIsoDate(rawProject.formQ24) ? rawProject.formQ24 : null,
+          formQ24,
           spActivityDate: parseIsoDate(wo.spActivityDate) ? wo.spActivityDate : null,
           confirmedAppointment: Boolean(wo.confirmedAppointment),
           onHold: isHoldFlag(wo),
-          notes: wo.notes || '',
+          notes: wo.notes || wo.openMilestones || '',
           thirstyUrl: wo.thirstyUrl || wo.url || wo.recordUrl ||
             (wo.id && thirstyOrigin ? `${thirstyOrigin}/lightning/r/WorkOrder/${wo.id}/view` : ''),
           customerTracker: rawProject.customerTracker ?? {
@@ -281,10 +321,12 @@ export function buildOpsModel(htmlOrObj, todayOverride = null) {
       city: rawProject.city || '',
       state: rawProject.state || '',
       marketId: rawProject.marketId || '',
-      ownershipType: rawProject.ownershipType || '',
+      ownershipType: llcGroup,
+      llcGroup,
       packageCode: rawProject.packageCode || '',
       packageLabel: rawProject.packageLabel || PACKAGE_LABELS[rawProject.packageCode] || '',
-      formQ24: parseIsoDate(rawProject.formQ24) ? rawProject.formQ24 : null,
+      installType,
+      formQ24,
       customerTracker: rawProject.customerTracker ?? {
         eligible: false,
         heldReason: 'No released customer tracker binding for this project yet.',
@@ -306,6 +348,8 @@ export function buildOpsModel(htmlOrObj, todayOverride = null) {
       contactDirectoryAsOf: 'Embedded snapshot',
     },
     owners: [...owners].sort(),
+    installTypes: [...installTypes].sort(),
+    llcGroups: [...llcGroups].sort(),
     providerDirectory,
     projects,
     allWorkOrders,
@@ -319,6 +363,8 @@ export function buildOpsModel(htmlOrObj, todayOverride = null) {
 export function filterOpsModel(model, filters = {}) {
   const query = String(filters.search ?? '').trim().toLowerCase();
   const owner = String(filters.owner ?? '').trim();
+  const installType = String(filters.installType ?? '').trim();
+  const llc = String(filters.llc ?? '').trim();
   const problem = String(filters.problem ?? 'all').trim();
   const startMs = parseIsoDate(filters.startDate);
   const endMs = parseIsoDate(filters.endDate);
@@ -338,11 +384,15 @@ export function filterOpsModel(model, filters = {}) {
     const ownerMatchesStore = !owner || project.workOrders.some(w => w.owner === owner);
     if (!ownerMatchesStore) continue;
 
-    // Search filter across store, city, ACN, WO #, agent code, package
+    // Install Type & LLC filters
+    if (installType && project.installType !== installType) continue;
+    if (llc && project.llcGroup !== llc) continue;
+
+    // Search filter across store, city, ACN, WO #, agent code, package, LLC
     if (query) {
       const hay = [
         project.storeNumber, project.storeName, project.city, project.state,
-        project.packageCode, project.packageLabel,
+        project.packageCode, project.packageLabel, project.installType, project.llcGroup,
         ...project.workOrders.flatMap(w => [w.number, w.acn, w.agentCode, w.owner, w.type, w.status, w.badge]),
       ].join(' ').toLowerCase();
       if (!hay.includes(query)) continue;
@@ -354,8 +404,7 @@ export function filterOpsModel(model, filters = {}) {
       if (!hasProblem) continue;
     }
 
-    // Date-range filter: keep store if any WO SP date or FORM Q24 falls in range,
-    // OR if it's overdue/blocked/needs_scheduling (so problems never silently vanish unless date-only filter is active)
+    // Date-range filter
     if (startMs !== null || endMs !== null) {
       const anyInWindow = inRange(project.formQ24) ||
         project.workOrders.some(w => inRange(w.spActivityDate));
@@ -374,11 +423,13 @@ export function filterOpsModel(model, filters = {}) {
     });
   }
 
-  // Compute KPI counts across the whole dataset (respecting owner/search)
+  // Compute KPI counts across the filtered scope (owner + installType + llc + search)
   const kpiScope = model.allWorkOrders.filter(w => {
     if (owner && w.owner !== owner) return false;
+    if (installType && w.installType !== installType) return false;
+    if (llc && w.llcGroup !== llc) return false;
     if (query) {
-      const hay = `${w.storeNumber} ${w.storeName} ${w.number} ${w.acn} ${w.agentCode} ${w.owner}`.toLowerCase();
+      const hay = `${w.storeNumber} ${w.storeName} ${w.number} ${w.acn} ${w.agentCode} ${w.owner} ${w.installType} ${w.llcGroup}`.toLowerCase();
       if (!hay.includes(query)) return false;
     }
     return true;

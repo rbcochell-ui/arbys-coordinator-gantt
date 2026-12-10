@@ -26,6 +26,8 @@ export function mountOpsCommandCenter(htmlOrSnapshot, options = {}) {
   const freshness = $('opsFreshness');
   const searchInput = $('opsSearch');
   const ownerSelect = $('opsOwner');
+  const installTypeSelect = $('opsInstallType');
+  const llcSelect = $('opsLlc');
   const startInput = $('opsStartDate');
   const endInput = $('opsEndDate');
   const zoomSelect = $('opsZoom');
@@ -47,6 +49,8 @@ export function mountOpsCommandCenter(htmlOrSnapshot, options = {}) {
   const state = {
     search: '',
     owner: '',
+    installType: '',
+    llc: '',
     problem: 'all',
     preset: 'window_45',
     startDate: addDaysIso(model.todayIso, -14),
@@ -62,10 +66,18 @@ export function mountOpsCommandCenter(htmlOrSnapshot, options = {}) {
     freshness.textContent = `Thirsty WO: ${model.sources.thirstyWoAsOf} · FORM: ${model.sources.formSnapshotAsOf}`;
   }
 
-  // Populate Thirsty Owner dropdown
+  // Populate Thirsty Owner, Install Type, and LLC dropdowns
   if (ownerSelect) {
     ownerSelect.innerHTML = '<option value="">All Thirsty Owners</option>' +
       model.owners.map(o => `<option value="${esc(o)}">${esc(o)}</option>`).join('');
+  }
+  if (installTypeSelect) {
+    installTypeSelect.innerHTML = '<option value="">All Install Types</option>' +
+      model.installTypes.map(t => `<option value="${esc(t)}">${esc(t)}</option>`).join('');
+  }
+  if (llcSelect) {
+    llcSelect.innerHTML = '<option value="">All LLCs</option>' +
+      model.llcGroups.map(g => `<option value="${esc(g)}">${esc(g)}</option>`).join('');
   }
 
   if (startInput) startInput.value = state.startDate;
@@ -450,6 +462,8 @@ export function mountOpsCommandCenter(htmlOrSnapshot, options = {}) {
   // Event listeners
   searchInput?.addEventListener('input', (e) => { state.search = e.target.value; render(); });
   ownerSelect?.addEventListener('change', (e) => { state.owner = e.target.value; render(); });
+  installTypeSelect?.addEventListener('change', (e) => { state.installType = e.target.value; render(); });
+  llcSelect?.addEventListener('change', (e) => { state.llc = e.target.value; render(); });
   startInput?.addEventListener('change', (e) => {
     state.startDate = e.target.value;
     state.preset = 'custom';
