@@ -521,6 +521,28 @@ async function open() {
           if (opsShell) opsShell.hidden = true;
           workspace.hidden = false;
         },
+        resolveCustomerBinding: async (caseKey) => {
+          if (!caseKey) return {eligible: false, heldReason: 'No FORM Case Key linked to this work order.'};
+          if (OUTER_RELEASE.state !== 'RELEASED') {
+            return {eligible: false, heldReason: 'Customer tracker release is currently held.'};
+          }
+          if (Date.now() >= Date.parse(OUTER_RELEASE.validUntilUtc)) {
+            return {eligible: false, heldReason: 'Customer binding source expired; refresh required.'};
+          }
+          const template = await prepareOneClickCustomerTemplate(caseKey, html, handoff.key);
+          const header = canonicalOutlookHeader(template);
+          const payload = clipboardPayload(template);
+          return {
+            eligible: true,
+            trackerUrl: template.trackerUrl,
+            contactEmail: Array.isArray(template.to) ? template.to.join('; ') : '',
+            subject: template.subject,
+            bodyPlain: header.body,
+            bodyHtml: payload.html,
+            outlookUrl: header.url,
+            lastVerifiedAt: OUTER_RELEASE.sourceAsOfUtc,
+          };
+        },
       });
       mountedOps = true;
     } catch {

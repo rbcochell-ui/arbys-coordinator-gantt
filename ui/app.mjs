@@ -174,8 +174,20 @@ export function mountOpsCommandCenter(htmlOrSnapshot, options = {}) {
     }
   }
 
-  function renderCustomerTrackerTab(wo) {
-    const tracker = wo.customerTracker ?? {eligible: false, heldReason: 'No released customer tracker binding.'};
+  async function renderCustomerTrackerTab(wo) {
+    let tracker = wo.customerTracker ?? {eligible: false, heldReason: 'No released customer tracker binding.'};
+    if ((!tracker.eligible || !tracker.trackerUrl) && typeof options.resolveCustomerBinding === 'function' && wo.caseKey) {
+      drawerBody.innerHTML = `<p style="color:var(--text-muted);font-size:13px">Unlocking verified customer tracker binding for <strong>${esc(wo.storeName)}</strong>…</p>`;
+      try {
+        tracker = await options.resolveCustomerBinding(wo.caseKey);
+      } catch (err) {
+        tracker = {
+          eligible: false,
+          heldReason: err?.message || 'No released customer tracker binding for this project yet.',
+        };
+      }
+      if (state.selectedWoId !== wo.id || state.drawerMode !== 'customer') return;
+    }
     if (!tracker.eligible || !tracker.trackerUrl) {
       drawerBody.innerHTML = `
         <div class="action-callout" style="border-left-color:var(--blocked-bd);background:var(--blocked-glass)">
@@ -193,8 +205,8 @@ export function mountOpsCommandCenter(htmlOrSnapshot, options = {}) {
       return;
     }
 
-    const subject = `Coca-Cola Equipment Update — ${wo.storeName}`;
-    const bodyPlain = [
+    const subject = tracker.subject || `Coca-Cola Equipment Update — ${wo.storeName}`;
+    const bodyPlain = tracker.bodyPlain || [
       `Hi ${tracker.contactName ? tracker.contactName.split(' ')[0] : 'there'},`,
       '',
       `Here is your private project status link for ${wo.storeName} (last verified ${tracker.lastVerifiedAt || model.asOfDate}):`,
@@ -205,7 +217,7 @@ export function mountOpsCommandCenter(htmlOrSnapshot, options = {}) {
       '',
       'Best,',
     ].join('\n');
-    const bodyHtml = [
+    const bodyHtml = tracker.bodyHtml || [
       `<p>Hi ${esc(tracker.contactName ? tracker.contactName.split(' ')[0] : 'there')},</p>`,
       `<p>Here is your private project status link for <strong>${esc(wo.storeName)}</strong> (last verified ${esc(tracker.lastVerifiedAt || model.asOfDate)}):</p>`,
       `<p><a href="${esc(tracker.trackerUrl)}">View Your Arby's Equipment Milestone Tracker ↗</a></p>`,

@@ -25,7 +25,7 @@ const FORM_KEY = /^F:[0-9]{1,20}:[0-9]{1,20}$/u;
 const STORE = /^[0-9]{1,7}$/u;
 const OUTER_DEADLINE_MS = 15_000;
 const SNAPSHOT_RE =
-  /<script type="application\/json" id="snapshotData">([^<]+)<\/script>/gu;
+  /<script type="application\/json" id="snapshotData">([\s\S]*?)<\/script>/gu;
 
 async function readBoundedAsset(response, signal, maxBytes) {
   const header = response?.headers?.get?.('content-length');
