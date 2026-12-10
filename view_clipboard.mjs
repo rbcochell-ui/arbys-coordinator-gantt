@@ -549,10 +549,11 @@ async function open() {
       mountedOps = false;
     }
 
-    if (isPreview && mountedOps) {
+    if (mountedOps) {
       status.hidden = true;
       workspace.hidden = true;
-      if (classicToggle) classicToggle.hidden = true;
+      frame.hidden = true;
+      frame.removeAttribute('srcdoc');
       return;
     }
 
