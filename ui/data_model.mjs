@@ -46,6 +46,12 @@ export function parseIsoDate(value) {
   return Number.isFinite(ms) ? ms : null;
 }
 
+export function formatDisplayDate(iso) {
+  if (typeof iso !== 'string' || !ISO_DATE_RE.test(iso)) return iso || '';
+  const [yyyy, mm, dd] = iso.split('-');
+  return `${mm}-${dd}-${yyyy}`;
+}
+
 export function addDaysIso(baseIso, deltaDays) {
   const ms = parseIsoDate(baseIso);
   if (ms === null) return null;
@@ -139,7 +145,7 @@ export function classifyWorkOrder(wo, project, todayIso) {
       nextAction: wo.type === 'Installation'
         ? 'Confirm parts & reschedule in Thirsty'
         : 'Follow up with provider & update SP date',
-      reason: `SP Activity Date (${wo.spActivityDate}) is ${daysLate} day(s) past due.`,
+      reason: `SP Activity Date (${formatDisplayDate(wo.spActivityDate)}) is ${daysLate} day(s) past due.`,
     };
   }
   if (spMs === null) {
@@ -149,7 +155,7 @@ export function classifyWorkOrder(wo, project, todayIso) {
       badge: 'Needs Date',
       nextAction: 'Request SP Activity Date from provider',
       reason: project.formQ24
-        ? `FORM Q24 requested ${project.formQ24}; no SP Activity Date set.`
+        ? `FORM Q24 requested ${formatDisplayDate(project.formQ24)}; no SP Activity Date set.`
         : 'No SP Activity Date posted in Thirsty yet.',
     };
   }
@@ -163,7 +169,7 @@ export function classifyWorkOrder(wo, project, todayIso) {
         nextAction: wo.type === 'Installation'
           ? 'Email provider parts & confirm appointment with store'
           : 'Confirm appointment with provider & store',
-        reason: `Scheduled in ${daysOut} day(s) (${wo.spActivityDate}) without customer confirmation.`,
+        reason: `Scheduled in ${daysOut} day(s) (${formatDisplayDate(wo.spActivityDate)}) without customer confirmation.`,
       };
     }
   }
@@ -173,8 +179,8 @@ export function classifyWorkOrder(wo, project, todayIso) {
     badge: wo.confirmedAppointment ? 'Confirmed' : 'Scheduled',
     nextAction: wo.confirmedAppointment ? 'Monitor execution' : 'Confirm ahead of window',
     reason: wo.confirmedAppointment
-      ? `Confirmed appointment on ${wo.spActivityDate}.`
-      : `Scheduled for ${wo.spActivityDate}.`,
+      ? `Confirmed appointment on ${formatDisplayDate(wo.spActivityDate)}.`
+      : `Scheduled for ${formatDisplayDate(wo.spActivityDate)}.`,
   };
 }
 
@@ -357,8 +363,8 @@ export function buildOpsModel(htmlOrObj, todayOverride = null) {
         problemKey: 'overdue',
         severity: 0,
         badge: 'Needs WO Setup',
-        nextAction: `Create Thirsty Case & Work Orders (FORM requested ${formQ24 || 'TBD'})`,
-        reason: `FORM.com request submitted ${rawProject.formSubmittedAt || 'recently'} with requested date ${formQ24 || 'TBD'}, but zero Thirsty work orders exist yet.`,
+        nextAction: `Create Thirsty Case & Work Orders (FORM requested ${formQ24 ? formatDisplayDate(formQ24) : 'TBD'})`,
+        reason: `FORM.com request submitted ${rawProject.formSubmittedAt ? formatDisplayDate(rawProject.formSubmittedAt) : 'recently'} with requested date ${formQ24 ? formatDisplayDate(formQ24) : 'TBD'}, but zero Thirsty work orders exist yet.`,
       };
       workOrders.push(alertWo);
       allWorkOrders.push(alertWo);

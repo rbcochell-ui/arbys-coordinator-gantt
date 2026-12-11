@@ -5,7 +5,7 @@
 // - Native labeled Gantt timeline (zero cryptic dots)
 // - Right-hand Slide-Over Detail + Universal 1-Click Copy & Open Outlook Email Drawer
 // - Date-cutoff Excel CSV export
-import {buildOpsModel, filterOpsModel, addDaysIso} from './data_model.mjs';
+import {buildOpsModel, filterOpsModel, addDaysIso, formatDisplayDate} from './data_model.mjs';
 import {renderKpiStrip, renderGanttBoard} from './gantt_renderer.mjs';
 import {
   buildUniversalWorkOrderEmail,
@@ -156,8 +156,8 @@ export function mountOpsCommandCenter(htmlOrSnapshot, options = {}) {
         <div class="drawer-section">
           <h3>Schedule Signals</h3>
           <div class="fact-grid">
-            <div class="fact-box"><span>FORM Q24 (Requested)</span><strong>${esc(wo.formQ24 || 'Not set')}</strong></div>
-            <div class="fact-box"><span>SP Activity Date</span><strong>${esc(wo.spActivityDate || 'Not scheduled')}</strong></div>
+            <div class="fact-box"><span>FORM Q24 (Requested)</span><strong>${esc(wo.formQ24 ? formatDisplayDate(wo.formQ24) : 'Not set')}</strong></div>
+            <div class="fact-box"><span>SP Activity Date</span><strong>${esc(wo.spActivityDate ? formatDisplayDate(wo.spActivityDate) : 'Not scheduled')}</strong></div>
             <div class="fact-box"><span>Customer Confirmed</span><strong>${wo.confirmedAppointment ? 'Yes ✓' : 'No (Unconfirmed)'}</strong></div>
             <div class="fact-box"><span>Thirsty Status</span><strong>${esc(wo.status)}</strong></div>
           </div>

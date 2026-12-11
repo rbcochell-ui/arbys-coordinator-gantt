@@ -1,7 +1,7 @@
 // Native, high-contrast Operations Gantt Renderer.
 // Renders labeled visit bars (zero cryptic dots), distinct FORM Q24 vs SP Activity Date
 // vs Confirmed Appointment markers, date-range scaling, Today indicator, and Problem KPIs.
-import {parseIsoDate, addDaysIso} from './data_model.mjs';
+import {parseIsoDate, addDaysIso, formatDisplayDate} from './data_model.mjs';
 
 const esc = s => String(s ?? '').replace(/[&<>"']/gu, ch => ({
   '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
@@ -133,7 +133,7 @@ export function renderGanttBoard(container, state, callbacks) {
              class="wo-pill ${problemClass(wo.problemKey)} ${isSelected ? 'selected' : ''} ${ownerHighlight}"
              style="left:${Math.min(84, Math.max(0, spPct)).toFixed(2)}%"
              data-wo-id="${esc(wo.id)}"
-             title="${esc(`${wo.type} | WO ${wo.number} | ${wo.status} | SP Date: ${wo.spActivityDate} | Owner: ${wo.owner} | ${wo.reason}`)}">
+             title="${esc(`${wo.type} | WO ${wo.number} | ${wo.status} | SP Date: ${formatDisplayDate(wo.spActivityDate)} | Owner: ${wo.owner} | ${wo.reason}`)}">
              <span class="pill-type">${confirmIcon}${esc(wo.type)}</span>
              <span class="pill-meta">${esc(shortDate)} · ${esc(wo.badge)}</span>
            </button>`
@@ -142,7 +142,7 @@ export function renderGanttBoard(container, state, callbacks) {
              data-wo-id="${esc(wo.id)}"
              title="${esc(`${wo.type} | WO ${wo.number} | ${wo.reason}`)}">
              <span class="pill-type">${esc(wo.type)} (WO ${esc(wo.number)})</span>
-             <span class="pill-meta">${esc(wo.spActivityDate ? `Outside window: ${wo.spActivityDate}` : 'No SP Date')} · ${esc(wo.badge)}</span>
+             <span class="pill-meta">${esc(wo.spActivityDate ? `Outside window: ${formatDisplayDate(wo.spActivityDate)}` : 'No SP Date')} · ${esc(wo.badge)}</span>
            </button>`;
 
       return `
@@ -175,13 +175,13 @@ export function renderGanttBoard(container, state, callbacks) {
             <div class="store-sub-row">
               <span>${esc([project.city, project.state].filter(Boolean).join(', ') || 'Address Unverified')}</span>
               ${project.ownershipType ? `<span>· ${esc(project.ownershipType)}</span>` : ''}
-              ${project.formQ24 ? `<span>· FORM Q24: <strong>${esc(project.formQ24)}</strong></span>` : ''}
+              ${project.formQ24 ? `<span>· FORM Q24: <strong>${esc(formatDisplayDate(project.formQ24))}</strong></span>` : ''}
             </div>
             ${nextAction}
           </div>
           <div class="gantt-col-track store-summary-track">
             ${showToday ? `<div class="today-line" style="left:${todayPct.toFixed(2)}%"></div>` : ''}
-            ${showQ24 ? `<div class="q24-marker" style="left:${q24Pct.toFixed(2)}%" title="Customer Requested Date (FORM Q24): ${esc(project.formQ24)}">◆ Q24 (${esc(project.formQ24.slice(5))})</div>` : ''}
+            ${showQ24 ? `<div class="q24-marker" style="left:${q24Pct.toFixed(2)}%" title="Customer Requested Date (FORM Q24): ${esc(formatDisplayDate(project.formQ24))}">◆ Q24 (${esc(project.formQ24.slice(5))})</div>` : ''}
           </div>
         </div>
         <div class="store-wo-lanes">
