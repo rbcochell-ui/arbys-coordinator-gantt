@@ -191,12 +191,14 @@ export function providerOutlookHeader(toText, subject) {
       new Set(to.map(value => value.toLowerCase())).size !== to.length) {
     throw new TypeError('Check the suggested recipients before opening Outlook');
   }
-  const url = new URL(OUTLOOK_PATH, OUTLOOK_ORIGIN);
-  if (to.length) url.searchParams.set('to', to.join(';'));
-  url.searchParams.set('subject', subject);
-  if (url.href.length > 1_000 || url.origin !== OUTLOOK_ORIGIN ||
+  const params = [];
+  if (to.length) params.push(`to=${encodeURIComponent(to.join(';'))}`);
+  params.push(`subject=${encodeURIComponent(subject)}`);
+  const href = `${OUTLOOK_ORIGIN}${OUTLOOK_PATH}?${params.join('&')}`;
+  const url = new URL(href);
+  if (href.length > 1_000 || url.origin !== OUTLOOK_ORIGIN ||
       url.pathname !== OUTLOOK_PATH || url.searchParams.has('body')) {
     throw new TypeError('Outlook header unavailable');
   }
-  return Object.freeze({url: url.href, to: Object.freeze(to), subject});
+  return Object.freeze({url: href, to: Object.freeze(to), subject});
 }
