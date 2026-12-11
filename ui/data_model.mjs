@@ -118,6 +118,16 @@ export function classifyWorkOrder(wo, project, todayIso) {
       reason: `Status: ${wo.status}`,
     };
   }
+  const statusLow = String(wo.status ?? '').toLowerCase();
+  if (wo.pendingAcCloseout || statusLow.includes('closeout')) {
+    return {
+      problemKey: 'unconfirmed',
+      severity: 2,
+      badge: 'Pending AC Closeout',
+      nextAction: 'Call store to verify work & complete AC Closeout in Thirsty',
+      reason: `Field work completed (${wo.spActivityDate ? formatDisplayDate(wo.spActivityDate) : 'date logged'}); awaiting AC store verification call.`,
+    };
+  }
   if (missingIdentity) {
     return {
       problemKey: 'blocked',
