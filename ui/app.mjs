@@ -222,11 +222,12 @@ export function mountOpsCommandCenter(htmlOrSnapshot, options = {}) {
       return;
     }
 
+    const firstName = tracker.contactName ? tracker.contactName.split(' ')[0] : 'there';
     const subject = tracker.subject || `Coca-Cola Equipment Update — ${wo.storeName}`;
     const bodyPlain = tracker.bodyPlain || [
-      `Hi ${tracker.contactName ? tracker.contactName.split(' ')[0] : 'there'},`,
+      `Hi ${firstName},`,
       '',
-      `Here is your private project status link for ${wo.storeName} (last verified ${tracker.lastVerifiedAt || model.asOfDate}):`,
+      `Here is your private project status link for ${wo.storeName}. This link is designed to help provide you with updates as workorders are entered into the system. Keep it handy if you have questions along the way.`,
       '',
       tracker.trackerUrl,
       '',
@@ -235,8 +236,8 @@ export function mountOpsCommandCenter(htmlOrSnapshot, options = {}) {
       'Best,',
     ].join('\n');
     const bodyHtml = tracker.bodyHtml || [
-      `<p>Hi ${esc(tracker.contactName ? tracker.contactName.split(' ')[0] : 'there')},</p>`,
-      `<p>Here is your private project status link for <strong>${esc(wo.storeName)}</strong> (last verified ${esc(tracker.lastVerifiedAt || model.asOfDate)}):</p>`,
+      `<p>Hi ${esc(firstName)},</p>`,
+      `<p>Here is your private project status link for <strong>${esc(wo.storeName)}</strong>. This link is designed to help provide you with updates as workorders are entered into the system. Keep it handy if you have questions along the way.</p>`,
       `<p><a href="${esc(tracker.trackerUrl)}">View Your Arby's Equipment Milestone Tracker ↗</a></p>`,
       '<p>Please note that additional work orders may exist for this location. Reply directly if you have any questions.</p>',
       '<p>Best,</p>',
