@@ -40,6 +40,10 @@ export function normalizeLlcLabel(rawProject) {
   return raw || 'Unclassified LLC';
 }
 
+export function isActiveProgramDate(iso) {
+  return typeof iso === 'string' && ISO_DATE_RE.test(iso) && iso >= '2026-01-01' && iso <= '2027-12-31';
+}
+
 export function parseIsoDate(value) {
   if (typeof value !== 'string' || !ISO_DATE_RE.test(value)) return null;
   const ms = Date.parse(`${value}T00:00:00Z`);
@@ -298,9 +302,10 @@ export function buildOpsModel(htmlOrObj, todayOverride = null) {
       rawProject.packageCode, rawProject.packageLabel, rawProject.branch, rawWos
     );
     const llcGroup = normalizeLlcLabel(rawProject);
-    const formQ24 = parseIsoDate(rawProject.formQ24)
+    const rawFormQ24 = parseIsoDate(rawProject.formQ24)
       ? rawProject.formQ24
       : (parseIsoDate(rawProject.requestedDate) ? rawProject.requestedDate : null);
+    const formQ24 = isActiveProgramDate(rawFormQ24) ? rawFormQ24 : null;
     installTypes.add(installType);
     llcGroups.add(llcGroup);
 
