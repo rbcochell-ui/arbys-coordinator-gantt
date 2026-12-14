@@ -258,6 +258,7 @@ html, body {
   flex: 1;
   overflow: auto;
   padding: 14px 18px 28px;
+  background: var(--bg);
 }
 
 /* Gantt Legend */
@@ -376,9 +377,15 @@ html, body {
 
 .store-row-header {
   display: flex;
-  background: var(--surface-subtle);
-  border-bottom: 1px solid var(--border);
+  background: #ffffff;
+  border-bottom: 1px solid #d5dde8;
 }
+.store-card.store-overdue .store-meta { background: linear-gradient(90deg, rgba(209, 18, 38, 0.05) 0%, #ffffff 100%); }
+.store-card.store-blocked .store-meta { background: linear-gradient(90deg, rgba(217, 119, 6, 0.06) 0%, #ffffff 100%); }
+.store-card.store-unconfirmed .store-meta { background: linear-gradient(90deg, rgba(234, 179, 8, 0.07) 0%, #ffffff 100%); }
+.store-card.store-needs_scheduling .store-meta { background: linear-gradient(90deg, rgba(124, 58, 237, 0.05) 0%, #ffffff 100%); }
+.store-card.store-on_track .store-meta { background: linear-gradient(90deg, rgba(2, 132, 199, 0.05) 0%, #ffffff 100%); }
+.store-card.store-complete .store-meta { background: linear-gradient(90deg, rgba(5, 150, 105, 0.05) 0%, #ffffff 100%); }
 .store-meta {
   text-transform: none;
   letter-spacing: 0;
@@ -438,9 +445,9 @@ html, body {
   display: flex;
   border-bottom: 1px solid #e2e8f0;
   min-height: 44px;
-  background: #ffffff;
+  background: #fafbfd;
 }
-.wo-lane:nth-child(even) { background: #f8fafc; }
+.wo-lane:nth-child(even) { background: #f2f5fa; }
 .wo-lane:last-child { border-bottom: 0; }
 .wo-lane-label {
   width: 340px;
