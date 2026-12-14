@@ -1,11 +1,11 @@
 /* Arby's Coordinator Ops Command Center — Refined Coca-Cola Brand & Glass Timeline */
 :root {
-  --bg: #d8dee8;
+  --bg: #bcc6d6;
   --surface: #ffffff;
-  --surface-subtle: #edf0f5;
-  --border: #c5cedb;
+  --surface-subtle: #e8edf5;
+  --border: #9aa7bc;
   --text: #141619;
-  --text-muted: #4b5563;
+  --text-muted: #475569;
   /* Refined Coca-Cola Charcoal + Crimson Accent (executive, not alarm-bell red) */
   --brand: #181a1f;
   --brand-hover: #272b33;
@@ -42,7 +42,7 @@
   --complete-glass: rgba(5, 150, 105, 0.11);
 
   --radius: 10px;
-  --shadow: 0 4px 14px rgba(15, 23, 42, 0.11), 0 1px 3px rgba(15, 23, 42, 0.07);
+  --shadow: 0 6px 18px rgba(15, 23, 42, 0.16), 0 1px 4px rgba(15, 23, 42, 0.10);
 }
 
 * { box-sizing: border-box; }
@@ -357,13 +357,13 @@ html, body {
 .gantt-rows {
   display: flex;
   flex-direction: column;
-  gap: 14px;
-  margin-top: 12px;
+  gap: 18px;
+  margin-top: 14px;
 }
 .store-card {
   background: var(--surface);
-  border: 1px solid #bac4d4;
-  border-left: 5px solid var(--border);
+  border: 1.5px solid #94a3b8;
+  border-left: 6px solid var(--border);
   border-radius: var(--radius);
   box-shadow: var(--shadow);
   overflow: hidden;
