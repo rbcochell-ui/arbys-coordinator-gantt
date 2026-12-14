@@ -1,7 +1,12 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {buildSyntheticSnapshot} from '../scripts/build_synthetic_preview.mjs';
-import {buildOpsModel, filterOpsModel, normalizeAgentCode} from '../ui/data_model.mjs';
+import {
+  buildOpsModel,
+  filterOpsModel,
+  buildActionDigestText,
+  normalizeAgentCode,
+} from '../ui/data_model.mjs';
 import {buildUniversalWorkOrderEmail, buildOutlookComposeUrl} from '../ui/email_drawer.mjs';
 import {buildExcelCsv} from '../ui/excel_export.mjs';
 import {PICOS_PARTS} from '../actions/parts.mjs';
@@ -102,4 +107,90 @@ test('Install Type and LLC dropdown filters isolate matching stores cleanly', ()
   const onlySybra = filterOpsModel(model, {llc: 'Corporate (SYBRA)'});
   assert.equal(onlySybra.projects.length, 1);
   assert.equal(onlySybra.projects[0].storeNumber, '0412');
+});
+
+test('v2 finish-line anchoring aligns installs to Fire Up and non-Fire-Up jobs to Deadline/SP Date', () => {
+  const custom = {
+    asOfDate: '2026-12-14',
+    projects: [
+      {
+        caseKey: 'F:1',
+        intakeSource: 'form',
+        formStore: '1001',
+        formQ24: '2026-12-20',
+        cases: [{
+          caseNumber: 'C1',
+          workOrders: [
+            {id: '0WO1', number: '9001', type: 'Installation', status: 'Pending Readiness', spActivityDate: '2026-12-22', owner: 'Alex'},
+            {id: '0WO2', number: '9002', type: 'Fire Up', status: 'Pending Readiness', spActivityDate: '2026-12-20', owner: 'Alex'},
+          ],
+        }],
+      },
+      {
+        caseKey: 'THIRSTY:2002',
+        intakeSource: 'thirsty_direct',
+        formStore: '2002',
+        cases: [{
+          caseNumber: 'C2',
+          workOrders: [
+            {id: '0WO3', number: '9003', type: 'Installation', status: 'Give Back Requested', spActivityDate: '2026-12-28', owner: 'Tony'},
+          ],
+        }],
+      },
+      {
+        caseKey: 'F:3',
+        intakeSource: 'form',
+        formStore: '0500',
+        formQ24: '2026-12-18',
+        packageCode: 'FILTER',
+        cases: [{
+          caseNumber: 'C3',
+          workOrders: [
+            {id: '0WO4', number: '9004', type: 'Installation', status: 'Pending Readiness', spActivityDate: '2026-12-17', owner: 'Alex'},
+          ],
+        }],
+      },
+    ],
+  };
+
+  const m = buildOpsModel(custom, '2026-12-14');
+  const p1 = m.projects.find(p => p.storeNumber === '1001');
+  const p2 = m.projects.find(p => p.storeNumber === '2002');
+  const p3 = m.projects.find(p => p.storeNumber === '0500');
+
+  assert.equal(p1.anchorType, 'fire_up');
+  assert.equal(p1.anchorDate, '2026-12-20');
+  assert.equal(p1.slipsPastFireUp, true, 'Install scheduled after Fire Up must flag slip');
+
+  assert.equal(p2.intakeSource, 'thirsty_direct');
+  assert.equal(p2.hasGiveBack, true);
+  assert.equal(p2.anchorType, 'sp_install');
+  assert.equal(p2.anchorDate, '2026-12-28');
+
+  assert.equal(p3.anchorType, 'customer_deadline');
+  assert.equal(p3.anchorDate, '2026-12-18');
+
+  // Source filter & Give Back filter
+  assert.equal(filterOpsModel(m, {source: 'form'}).projects.length, 2);
+  assert.equal(filterOpsModel(m, {source: 'thirsty_direct'}).projects.length, 1);
+  assert.equal(filterOpsModel(m, {source: 'give_back'}).projects.length, 1);
+
+  // My Action Queue includes Give Back + Unconfirmed
+  const aq = filterOpsModel(m, {problem: 'action_queue'});
+  assert.ok(aq.kpis.action_queue >= 2);
+  assert.ok(aq.projects.some(p => p.storeNumber === '2002'));
+
+  // Sort by Store # (numeric order: 0500, 1001, 2002)
+  const byStore = filterOpsModel(m, {sortBy: 'store'}).projects.map(p => p.storeNumber);
+  assert.deepEqual(byStore, ['0500', '1001', '2002']);
+
+  // Sort by Target Finish Date (2026-12-18, 2026-12-20, 2026-12-28)
+  const byDate = filterOpsModel(m, {sortBy: 'date'}).projects.map(p => p.storeNumber);
+  assert.deepEqual(byDate, ['0500', '1001', '2002']);
+
+  // Action digest formatting
+  const digest = buildActionDigestText(aq.projects, {todayIso: '2026-12-14', problem: 'action_queue'});
+  assert.match(digest, /12-14-2026/);
+  assert.match(digest, /Arby's #2002/);
+  assert.match(digest, /Give Back/);
 });

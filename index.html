@@ -85,6 +85,7 @@
       </div>
       <div class="ops-top-actions">
         <a id="opsThirstyReport" class="btn-top" target="_blank" rel="noopener noreferrer" hidden>Open Thirsty Report ↗</a>
+        <button id="opsCopyDigest" type="button" class="btn-top">Copy Action Digest</button>
         <button id="opsManualEmail" type="button" class="btn-top">Manual WO Email</button>
         <button id="opsExportExcel" type="button" class="btn-top primary">Export Excel (Cutoff)</button>
       </div>
@@ -100,12 +101,32 @@
         <select id="opsOwner"><option value="">All Thirsty Owners</option></select>
       </div>
       <div class="ctrl-group">
+        <label for="opsSource">Source</label>
+        <select id="opsSource">
+          <option value="">All Sources</option>
+          <option value="form">FORM.com Requests</option>
+          <option value="thirsty_direct">Standard Inbound</option>
+          <option value="give_back">Give Backs Only</option>
+        </select>
+      </div>
+      <div class="ctrl-group">
         <label for="opsInstallType">Install Type</label>
         <select id="opsInstallType"><option value="">All Install Types</option></select>
       </div>
       <div class="ctrl-group">
         <label for="opsLlc">LLC</label>
         <select id="opsLlc"><option value="">All LLCs</option></select>
+      </div>
+      <div class="ctrl-group">
+        <label for="opsSort">Sort</label>
+        <select id="opsSort">
+          <option value="urgency" selected>Urgency</option>
+          <option value="date">Target Finish Date</option>
+          <option value="store">Store #</option>
+        </select>
+      </div>
+      <div class="ctrl-group">
+        <button id="opsCompactToggle" type="button" class="btn-compact-toggle" aria-pressed="false" title="Collapse each store into a single summary timeline bar">Compact View</button>
       </div>
       <div class="ctrl-group">
         <label>Window</label>
@@ -136,13 +157,13 @@
     <div class="ops-main">
       <div class="gantt-scroll">
         <div class="gantt-legend" aria-label="Timeline legend">
+          <span class="legend-item"><span class="legend-swatch sw-finish"></span> Finish Line (Fire Up / Deadline)</span>
           <span class="legend-item"><span class="legend-swatch sw-q24"></span> FORM Q24 (Requested)</span>
           <span class="legend-item"><span class="legend-swatch sw-overdue"></span> Overdue</span>
-          <span class="legend-item"><span class="legend-swatch sw-blocked"></span> Blocked / Hold</span>
-          <span class="legend-item"><span class="legend-swatch sw-unconf"></span> Unconfirmed Appt</span>
+          <span class="legend-item"><span class="legend-swatch sw-blocked"></span> Blocked / Give Back</span>
+          <span class="legend-item"><span class="legend-swatch sw-unconf"></span> Unconfirmed / AC Closeout</span>
           <span class="legend-item"><span class="legend-swatch sw-ontrack"></span> Scheduled</span>
           <span class="legend-item"><span class="legend-swatch sw-complete"></span> Confirmed / Complete</span>
-          <span class="legend-item">Click any visit pill to inspect details, open Thirsty, or copy an Outlook email.</span>
         </div>
         <div id="opsBoard" role="region" aria-label="Coordinator Gantt timeline"></div>
       </div>

@@ -98,6 +98,11 @@ export function isHoldFlag(wo) {
   return h === true || h === 1 || h === '1' || s.includes('hold');
 }
 
+export function isGiveBackFlag(wo) {
+  const s = `${wo?.status ?? ''} ${wo?.nativeFields?.['SP Status'] ?? ''}`.toLowerCase();
+  return s.includes('give back');
+}
+
 /**
  * Classifies a work order into a single primary operational problem state
  * and a crisp, plain-English next action so coordinators never decode dots.
@@ -107,6 +112,7 @@ export function classifyWorkOrder(wo, project, todayIso) {
   const spMs = parseIsoDate(wo.spActivityDate);
   const complete = isCompletedStatus(wo.status, wo, todayIso);
   const onHold = isHoldFlag(wo);
+  const giveBack = isGiveBackFlag(wo);
   const missingIdentity = !project.formStore && !wo.woStore && !wo.acn;
 
   if (complete) {
@@ -116,6 +122,17 @@ export function classifyWorkOrder(wo, project, todayIso) {
       badge: 'Complete',
       nextAction: 'No action needed',
       reason: `Status: ${wo.status}`,
+      isGiveBack: false,
+    };
+  }
+  if (giveBack) {
+    return {
+      problemKey: 'blocked',
+      severity: 0,
+      badge: 'Give Back',
+      nextAction: 'Reassign service provider in Thirsty',
+      reason: `Provider requested Give Back (${wo.status}). Reassign SP and lock new date.`,
+      isGiveBack: true,
     };
   }
   const statusLow = String(wo.status ?? '').toLowerCase();
@@ -126,6 +143,7 @@ export function classifyWorkOrder(wo, project, todayIso) {
       badge: 'Pending AC Closeout',
       nextAction: 'Call store to verify work & complete AC Closeout in Thirsty',
       reason: `Field work completed (${wo.spActivityDate ? formatDisplayDate(wo.spActivityDate) : 'date logged'}); awaiting AC store verification call.`,
+      isGiveBack: false,
     };
   }
   if (missingIdentity) {
@@ -135,6 +153,7 @@ export function classifyWorkOrder(wo, project, todayIso) {
       badge: 'Missing Store / ACN',
       nextAction: 'Verify store address & set up ACN',
       reason: 'Store number and ACN are missing (imported as Unknown).',
+      isGiveBack: false,
     };
   }
   if (onHold) {
@@ -144,6 +163,7 @@ export function classifyWorkOrder(wo, project, todayIso) {
       badge: 'On Hold',
       nextAction: 'Clear hold / verify capital waiver in Thirsty',
       reason: wo.notes || 'Work order is flagged On Hold.',
+      isGiveBack: false,
     };
   }
   if (spMs !== null && todayMs !== null && spMs < todayMs) {
@@ -156,6 +176,7 @@ export function classifyWorkOrder(wo, project, todayIso) {
         ? 'Confirm parts & reschedule in Thirsty'
         : 'Follow up with provider & update SP date',
       reason: `SP Activity Date (${formatDisplayDate(wo.spActivityDate)}) is ${daysLate} day(s) past due.`,
+      isGiveBack: false,
     };
   }
   if (spMs === null) {
@@ -167,6 +188,7 @@ export function classifyWorkOrder(wo, project, todayIso) {
       reason: project.formQ24
         ? `FORM Q24 requested ${formatDisplayDate(project.formQ24)}; no SP Activity Date set.`
         : 'No SP Activity Date posted in Thirsty yet.',
+      isGiveBack: false,
     };
   }
   if (!wo.confirmedAppointment) {
@@ -180,6 +202,7 @@ export function classifyWorkOrder(wo, project, todayIso) {
           ? 'Email provider parts & confirm appointment with store'
           : 'Confirm appointment with provider & store',
         reason: `Scheduled in ${daysOut} day(s) (${formatDisplayDate(wo.spActivityDate)}) without customer confirmation.`,
+        isGiveBack: false,
       };
     }
   }
@@ -191,6 +214,7 @@ export function classifyWorkOrder(wo, project, todayIso) {
     reason: wo.confirmedAppointment
       ? `Confirmed appointment on ${formatDisplayDate(wo.spActivityDate)}.`
       : `Scheduled for ${formatDisplayDate(wo.spActivityDate)}.`,
+    isGiveBack: false,
   };
 }
 
@@ -315,6 +339,9 @@ export function buildOpsModel(htmlOrObj, todayOverride = null) {
           spActivityDate: parseIsoDate(wo.spActivityDate) ? wo.spActivityDate : null,
           confirmedAppointment: Boolean(wo.confirmedAppointment),
           onHold: isHoldFlag(wo),
+          intakeSource: rawProject.intakeSource || (String(rawProject.caseKey || '').startsWith('THIRSTY:') ? 'thirsty_direct' : 'form'),
+          milestones: Array.isArray(wo.milestones) ? wo.milestones : [],
+          pendingAcCloseout: Boolean(wo.pendingAcCloseout),
           notes: wo.notes || wo.openMilestones || '',
           thirstyUrl: wo.thirstyUrl || wo.url || wo.recordUrl ||
             (wo.id && thirstyOrigin ? `${thirstyOrigin}/lightning/r/WorkOrder/${wo.id}/view` : ''),
@@ -363,6 +390,10 @@ export function buildOpsModel(htmlOrObj, todayOverride = null) {
         spActivityDate: null,
         confirmedAppointment: false,
         onHold: false,
+        intakeSource: 'form',
+        milestones: [],
+        pendingAcCloseout: false,
+        isGiveBack: false,
         notes: rawProject.formNotes || `FORM submitted ${rawProject.formSubmittedAt || ''}. Requested service date: ${formQ24 || 'TBD'}.`,
         thirstyUrl: '',
         customerTracker: rawProject.customerTracker ?? {
@@ -380,13 +411,72 @@ export function buildOpsModel(htmlOrObj, todayOverride = null) {
       allWorkOrders.push(alertWo);
     }
     workOrders.sort((a, b) => (a.spActivityDate || '9999-99-99').localeCompare(b.spActivityDate || '9999-99-99'));
+    const intakeSource = rawProject.intakeSource ||
+      (String(rawProject.caseKey || '').startsWith('THIRSTY:') ? 'thirsty_direct' : 'form');
     const worstSeverity = workOrders.length
       ? Math.min(...workOrders.map(w => w.severity))
       : 5;
     const primaryProblem = workOrders.find(w => w.severity === worstSeverity) ?? null;
 
+    // Finish-line anchor:
+    // - Install-type projects with a Fire Up line everything up to Fire Up.
+    // - Non-Fire-Up jobs (water filters, disconnects, standalone) end at Customer Deadline (FORM Q24) or SP Install Date.
+    const fireUpWos = workOrders.filter(w => String(w.type || '').toLowerCase().includes('fire'));
+    const datedFireUp = fireUpWos.filter(w => w.spActivityDate).sort((a, b) => b.spActivityDate.localeCompare(a.spActivityDate))[0] ?? null;
+    const datedWos = workOrders.filter(w => w.spActivityDate).sort((a, b) => a.spActivityDate.localeCompare(b.spActivityDate));
+    const latestSpDate = datedWos.length ? datedWos[datedWos.length - 1].spActivityDate : null;
+
+    let anchorType = 'none';
+    let anchorLabel = '';
+    let anchorDate = null;
+    if (datedFireUp) {
+      anchorType = 'fire_up';
+      anchorLabel = 'Fire Up';
+      anchorDate = datedFireUp.spActivityDate;
+    } else if (formQ24) {
+      anchorType = 'customer_deadline';
+      anchorLabel = 'Customer Deadline';
+      anchorDate = formQ24;
+    } else if (latestSpDate) {
+      anchorType = 'sp_install';
+      anchorLabel = 'SP Install Date';
+      anchorDate = latestSpDate;
+    }
+
+    // Detect if any upstream install phase slips past the Fire Up finish line
+    const slipsPastFireUp = Boolean(
+      anchorType === 'fire_up' && anchorDate &&
+      workOrders.some(w =>
+        !String(w.type || '').toLowerCase().includes('fire') &&
+        w.problemKey !== 'complete' &&
+        w.spActivityDate &&
+        w.spActivityDate > anchorDate
+      )
+    );
+
+    const allDates = [...datedWos.map(w => w.spActivityDate), anchorDate, formQ24].filter(Boolean).sort();
+    const spanStartDate = allDates.length ? allDates[0] : null;
+    const spanEndDate = allDates.length ? allDates[allDates.length - 1] : null;
+    const openDates = workOrders.filter(w => w.problemKey !== 'complete' && w.spActivityDate).map(w => w.spActivityDate).sort();
+    const nextTargetDate = anchorDate || openDates[0] || formQ24 || '9999-99-99';
+
+    // Exception-only field readiness badges (zero PO/billing clutter)
+    const hasGiveBack = workOrders.some(w => w.isGiveBack);
+    const hasPendingAc = workOrders.some(w => w.badge === 'Pending AC Closeout');
+    const needsSpConfirm = workOrders.some(w =>
+      w.problemKey !== 'complete' &&
+      Array.isArray(w.milestones) &&
+      w.milestones.some(m => !m.completed && String(m.name || '').toLowerCase().includes('sp confirm'))
+    );
+    const exceptionBadges = [];
+    if (hasGiveBack) exceptionBadges.push({label: 'Give Back', tone: 'pill-blocked'});
+    if (slipsPastFireUp) exceptionBadges.push({label: 'Slips Past Fire Up', tone: 'pill-overdue'});
+    if (hasPendingAc) exceptionBadges.push({label: 'Pending AC Closeout', tone: 'pill-unconfirmed'});
+    if (needsSpConfirm && !hasGiveBack) exceptionBadges.push({label: 'Needs SP Confirm', tone: 'pill-needs-date'});
+
     projects.push({
       caseKey: rawProject.caseKey || '',
+      intakeSource,
       storeNumber: rawProject.formStore || 'Unknown',
       storeName: rawProject.storeName || (rawProject.formStore ? `Arby's #${rawProject.formStore}` : 'Unknown Store'),
       city: rawProject.city || '',
@@ -398,6 +488,15 @@ export function buildOpsModel(htmlOrObj, todayOverride = null) {
       packageLabel: rawProject.packageLabel || PACKAGE_LABELS[rawProject.packageCode] || '',
       installType,
       formQ24,
+      anchorType,
+      anchorLabel,
+      anchorDate,
+      slipsPastFireUp,
+      spanStartDate,
+      spanEndDate,
+      nextTargetDate,
+      hasGiveBack,
+      exceptionBadges,
       customerTracker: rawProject.customerTracker ?? {
         eligible: false,
         heldReason: 'No released customer tracker binding for this project yet.',
@@ -408,7 +507,7 @@ export function buildOpsModel(htmlOrObj, todayOverride = null) {
     });
   }
 
-  projects.sort((a, b) => a.worstSeverity - b.worstSeverity || a.storeNumber.localeCompare(b.storeNumber));
+  projects.sort((a, b) => a.worstSeverity - b.worstSeverity || a.nextTargetDate.localeCompare(b.nextTargetDate) || a.storeNumber.localeCompare(b.storeNumber));
 
   return {
     asOfDate: snapshot.asOfDate || todayIso,
@@ -429,16 +528,29 @@ export function buildOpsModel(htmlOrObj, todayOverride = null) {
   };
 }
 
+export function isActionQueueProblem(problemKey) {
+  return problemKey === 'overdue' || problemKey === 'blocked' || problemKey === 'unconfirmed';
+}
+
+function compareStoreNumbers(a, b) {
+  const na = Number.parseInt(String(a || '').replace(/\D+/gu, ''), 10);
+  const nb = Number.parseInt(String(b || '').replace(/\D+/gu, ''), 10);
+  if (Number.isFinite(na) && Number.isFinite(nb) && na !== nb) return na - nb;
+  return String(a || '').localeCompare(String(b || ''));
+}
+
 /**
  * Filters projects by search, Thirsty Owner (keeping sibling WOs under matching
- * stores), problem state, and date range window.
+ * stores), intake source, install type, LLC, problem state, date range window, and sort order.
  */
 export function filterOpsModel(model, filters = {}) {
   const query = String(filters.search ?? '').trim().toLowerCase();
   const owner = String(filters.owner ?? '').trim();
+  const source = String(filters.source ?? '').trim(); // '' | 'form' | 'thirsty_direct' | 'give_back'
   const installType = String(filters.installType ?? '').trim();
   const llc = String(filters.llc ?? '').trim();
   const problem = String(filters.problem ?? 'all').trim();
+  const sortBy = String(filters.sortBy ?? 'urgency').trim(); // 'urgency' | 'date' | 'store'
   const startMs = parseIsoDate(filters.startDate);
   const endMs = parseIsoDate(filters.endDate);
 
@@ -450,6 +562,14 @@ export function filterOpsModel(model, filters = {}) {
     return true;
   };
 
+  const matchesSource = (project) => {
+    if (!source) return true;
+    if (source === 'form') return project.intakeSource === 'form';
+    if (source === 'thirsty_direct') return project.intakeSource === 'thirsty_direct';
+    if (source === 'give_back') return Boolean(project.hasGiveBack);
+    return true;
+  };
+
   const filteredProjects = [];
   for (const project of model.projects) {
     // Owner filter: match store if ANY WO belongs to selected owner,
@@ -457,7 +577,8 @@ export function filterOpsModel(model, filters = {}) {
     const ownerMatchesStore = !owner || project.workOrders.some(w => w.owner === owner);
     if (!ownerMatchesStore) continue;
 
-    // Install Type & LLC filters
+    // Intake Source, Install Type & LLC filters
+    if (!matchesSource(project)) continue;
     if (installType && project.installType !== installType) continue;
     if (llc && project.llcGroup !== llc) continue;
 
@@ -466,26 +587,32 @@ export function filterOpsModel(model, filters = {}) {
       const hay = [
         project.storeNumber, project.storeName, project.city, project.state,
         project.packageCode, project.packageLabel, project.installType, project.llcGroup,
+        project.intakeSource === 'thirsty_direct' ? 'standard inbound thirsty' : 'form.com',
         ...project.workOrders.flatMap(w => [w.number, w.acn, w.agentCode, w.owner, w.type, w.status, w.badge]),
       ].join(' ').toLowerCase();
       if (!hay.includes(query)) continue;
     }
 
-    // Problem filter
-    if (problem !== 'all') {
+    // Problem filter (supports 'action_queue' = Overdue + Blocked/Give Back + Unconfirmed)
+    if (problem === 'action_queue') {
+      const hasAction = project.workOrders.some(w => isActionQueueProblem(w.problemKey) || w.isGiveBack);
+      if (!hasAction) continue;
+    } else if (problem !== 'all') {
       const hasProblem = project.workOrders.some(w => w.problemKey === problem);
       if (!hasProblem) continue;
     }
 
-    // Date-range filter: always keep red-flag "Needs WO Setup" FORM requests visible when viewing All or Overdue
+    // Date-range filter: always keep red-flag "Needs WO Setup" & "Give Back" items visible
     if (startMs !== null || endMs !== null) {
       const anyInWindow = inRange(project.formQ24) ||
+        inRange(project.anchorDate) ||
         project.workOrders.some(w => inRange(w.spActivityDate));
       const hasNeedsWoSetup = project.workOrders.some(w => w.badge === 'Needs WO Setup');
+      const hasGiveBack = Boolean(project.hasGiveBack);
       const hasUrgentUndated = project.workOrders.some(w =>
         !w.spActivityDate && (w.problemKey === 'needs_scheduling' || w.problemKey === 'blocked')
       );
-      if (!anyInWindow && !hasNeedsWoSetup && !(problem !== 'all' && hasUrgentUndated)) continue;
+      if (!anyInWindow && !hasNeedsWoSetup && !hasGiveBack && !(problem !== 'all' && hasUrgentUndated)) continue;
     }
 
     filteredProjects.push({
@@ -497,13 +624,33 @@ export function filterOpsModel(model, filters = {}) {
     });
   }
 
-  // Compute KPI counts across the filtered scope (owner + installType + llc + search)
+  // Sort projects according to user selection
+  if (sortBy === 'date') {
+    filteredProjects.sort((a, b) =>
+      (a.nextTargetDate || '9999-99-99').localeCompare(b.nextTargetDate || '9999-99-99') ||
+      a.worstSeverity - b.worstSeverity ||
+      compareStoreNumbers(a.storeNumber, b.storeNumber)
+    );
+  } else if (sortBy === 'store') {
+    filteredProjects.sort((a, b) => compareStoreNumbers(a.storeNumber, b.storeNumber));
+  } else {
+    filteredProjects.sort((a, b) =>
+      a.worstSeverity - b.worstSeverity ||
+      (a.nextTargetDate || '9999-99-99').localeCompare(b.nextTargetDate || '9999-99-99') ||
+      compareStoreNumbers(a.storeNumber, b.storeNumber)
+    );
+  }
+
+  // Compute KPI counts across the filtered scope (owner + source + installType + llc + search)
   const kpiScope = model.allWorkOrders.filter(w => {
     if (owner && w.owner !== owner) return false;
+    if (source === 'form' && w.intakeSource !== 'form') return false;
+    if (source === 'thirsty_direct' && w.intakeSource !== 'thirsty_direct') return false;
+    if (source === 'give_back' && !w.isGiveBack) return false;
     if (installType && w.installType !== installType) return false;
     if (llc && w.llcGroup !== llc) return false;
     if (query) {
-      const hay = `${w.storeNumber} ${w.storeName} ${w.number} ${w.acn} ${w.agentCode} ${w.owner} ${w.installType} ${w.llcGroup}`.toLowerCase();
+      const hay = `${w.storeNumber} ${w.storeName} ${w.number} ${w.acn} ${w.agentCode} ${w.owner} ${w.installType} ${w.llcGroup} ${w.status} ${w.badge}`.toLowerCase();
       if (!hay.includes(query)) return false;
     }
     return true;
@@ -511,13 +658,47 @@ export function filterOpsModel(model, filters = {}) {
 
   const kpis = {
     all: kpiScope.length,
+    action_queue: kpiScope.filter(w => isActionQueueProblem(w.problemKey) || w.isGiveBack).length,
     overdue: kpiScope.filter(w => w.problemKey === 'overdue').length,
     blocked: kpiScope.filter(w => w.problemKey === 'blocked').length,
     unconfirmed: kpiScope.filter(w => w.problemKey === 'unconfirmed').length,
     needs_scheduling: kpiScope.filter(w => w.problemKey === 'needs_scheduling').length,
     on_track: kpiScope.filter(w => w.problemKey === 'on_track').length,
     complete: kpiScope.filter(w => w.problemKey === 'complete').length,
+    give_back: kpiScope.filter(w => w.isGiveBack).length,
   };
 
   return {projects: filteredProjects, kpis};
+}
+
+/**
+ * Builds a concise, paste-ready Teams / email morning action digest from the active filtered queue.
+ */
+export function buildActionDigestText(projects, meta = {}) {
+  const headerDate = meta.todayIso ? formatDisplayDate(meta.todayIso) : 'Today';
+  const scopeBits = [
+    meta.owner ? `Owner: ${meta.owner}` : 'All Owners',
+    meta.source === 'form' ? 'FORM.com Requests' : (meta.source === 'thirsty_direct' ? 'Standard Inbound' : (meta.source === 'give_back' ? 'Give Backs' : 'All Sources')),
+    meta.problem && meta.problem !== 'all' ? `Queue: ${meta.problem === 'action_queue' ? 'My Action Queue' : meta.problem}` : null,
+  ].filter(Boolean).join(' · ');
+
+  const lines = [
+    `Arby's Equipment Action Digest (${headerDate})`,
+    `Scope: ${scopeBits} (${projects.length} store${projects.length === 1 ? '' : 's'})`,
+    '',
+  ];
+  if (!projects.length) {
+    lines.push('No stores require action in this view.');
+    return lines.join('\n');
+  }
+  for (const p of projects) {
+    const loc = [p.city, p.state].filter(Boolean).join(', ') || 'Location TBD';
+    const srcTag = p.intakeSource === 'thirsty_direct' ? 'Standard Inbound' : 'FORM.com';
+    const finishStr = p.anchorDate ? `${p.anchorLabel}: ${formatDisplayDate(p.anchorDate)}` : 'No Target Date';
+    const primary = p.primaryProblem;
+    const statusStr = primary ? primary.badge : 'On Track';
+    const nextStr = primary && primary.problemKey !== 'complete' ? primary.nextAction : 'Complete';
+    lines.push(`• ${p.storeName} (${loc}) [${srcTag}] — ${statusStr} | ${finishStr} | Next: ${nextStr}`);
+  }
+  return lines.join('\n');
 }

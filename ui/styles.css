@@ -712,3 +712,187 @@ html, body {
   flex-shrink: 0;
 }
 .info-popover summary { cursor: pointer; font-weight: 600; }
+
+/* v2 Enhancements: Action Queue KPI, Compact Toggle, Finish-Line Rails & Milestone Checklist */
+.kpi-action {
+  border-color: var(--coke-red);
+  background: linear-gradient(180deg, #ffffff 0%, #fff5f6 100%);
+}
+.kpi-action .kpi-count { color: var(--coke-red); }
+.kpi-action.active {
+  background: var(--coke-red);
+  color: #fff;
+  box-shadow: 0 0 0 2px rgba(209, 18, 38, 0.28);
+}
+.kpi-action.active .kpi-count,
+.kpi-action.active .kpi-label { color: #fff; }
+
+.btn-compact-toggle {
+  padding: 6px 11px;
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.btn-compact-toggle:hover { background: var(--surface-subtle); }
+.btn-compact-toggle.active {
+  background: var(--brand);
+  border-color: var(--brand);
+  color: #fff;
+}
+
+.sw-finish { background: var(--brand); border: 1px solid var(--coke-red); }
+
+.source-chip {
+  font-size: 10px;
+  font-weight: 700;
+  padding: 1px 6px;
+  border-radius: 999px;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+}
+.source-inbound {
+  background: #e0f2fe;
+  color: #075985;
+  border: 1px solid #7dd3fc;
+}
+
+.store-expand-btn {
+  width: 22px;
+  height: 22px;
+  border-radius: 5px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+  font-size: 12px;
+  line-height: 1;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+.store-expand-btn:hover { background: #e2e8f0; }
+
+/* Phase-Connector Rail & Finish-Line Anchors */
+.span-rail {
+  position: absolute;
+  top: 50%;
+  height: 6px;
+  transform: translateY(-50%);
+  border-radius: 999px;
+  background: rgba(2, 132, 199, 0.28);
+  border: 1px solid rgba(2, 132, 199, 0.45);
+  z-index: 1;
+  pointer-events: none;
+}
+.span-rail.rail-overdue,
+.span-rail.rail-slip {
+  background: rgba(209, 18, 38, 0.22);
+  border-color: rgba(209, 18, 38, 0.55);
+}
+.span-rail.rail-blocked {
+  background: rgba(217, 119, 6, 0.24);
+  border-color: rgba(217, 119, 6, 0.55);
+}
+.span-rail.rail-unconfirmed {
+  background: rgba(234, 179, 8, 0.26);
+  border-color: rgba(202, 138, 4, 0.55);
+}
+.span-rail.rail-complete {
+  background: rgba(5, 150, 105, 0.24);
+  border-color: rgba(5, 150, 105, 0.55);
+}
+
+.finish-flag {
+  position: absolute;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  border-radius: 6px;
+  padding: 2px 8px;
+  font-size: 11px;
+  font-weight: 700;
+  white-space: nowrap;
+  z-index: 4;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.12);
+}
+.finish-fireup {
+  background: var(--brand);
+  color: #fff;
+  border: 1.5px solid var(--coke-red);
+}
+.finish-deadline {
+  background: #f8fafc;
+  color: var(--brand);
+  border: 1.5px solid #475569;
+}
+.finish-slip {
+  background: var(--coke-red);
+  color: #fff;
+  border: 1.5px solid #881337;
+}
+
+.finish-line-guide {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 0;
+  border-left: 1.5px dashed rgba(24, 26, 31, 0.35);
+  z-index: 1;
+  pointer-events: none;
+}
+.finish-line-guide.guide-slip {
+  border-left-color: rgba(209, 18, 38, 0.65);
+}
+
+.compact-dot {
+  position: absolute;
+  top: 50%;
+  width: 12px;
+  height: 12px;
+  border-radius: 999px;
+  transform: translate(-50%, -50%);
+  cursor: pointer;
+  z-index: 3;
+  padding: 0;
+  border-width: 2px;
+  border-style: solid;
+}
+.store-card.is-compact .store-row-header { border-bottom: 0; }
+
+/* Thirsty Milestone Checklist in Details Drawer */
+.milestone-checklist {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.milestone-checklist li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 9px;
+  border-radius: 7px;
+  font-size: 12px;
+  border: 1px solid var(--border);
+  background: var(--surface-subtle);
+}
+.milestone-checklist li.ms-done {
+  border-color: rgba(5, 150, 105, 0.35);
+  background: var(--complete-glass);
+  color: var(--complete-fg);
+}
+.milestone-checklist li.ms-open {
+  border-color: rgba(217, 119, 6, 0.35);
+  background: var(--blocked-glass);
+  color: var(--blocked-fg);
+}
+.ms-icon { font-weight: 800; width: 14px; text-align: center; }
+.ms-name { font-weight: 600; flex: 1; }
+.ms-due { font-size: 11px; opacity: 0.85; white-space: nowrap; }

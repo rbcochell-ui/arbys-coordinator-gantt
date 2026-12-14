@@ -5,7 +5,13 @@
 // - Native labeled Gantt timeline (zero cryptic dots)
 // - Right-hand Slide-Over Detail + Universal 1-Click Copy & Open Outlook Email Drawer
 // - Date-cutoff Excel CSV export
-import {buildOpsModel, filterOpsModel, addDaysIso, formatDisplayDate} from './data_model.mjs';
+import {
+  buildOpsModel,
+  filterOpsModel,
+  buildActionDigestText,
+  addDaysIso,
+  formatDisplayDate,
+} from './data_model.mjs';
 import {renderKpiStrip, renderGanttBoard} from './gantt_renderer.mjs';
 import {
   buildUniversalWorkOrderEmail,
@@ -18,6 +24,33 @@ const esc = s => String(s ?? '').replace(/[&<>"']/gu, ch => ({
   '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
 })[ch]);
 
+const PREFS_KEY = 'arbys_ops_gantt_prefs_v2';
+
+function loadPrefs() {
+  try {
+    const raw = globalThis.localStorage?.getItem(PREFS_KEY);
+    return raw ? JSON.parse(raw) : {};
+  } catch {
+    return {};
+  }
+}
+
+function savePrefs(state) {
+  try {
+    globalThis.localStorage?.setItem(PREFS_KEY, JSON.stringify({
+      owner: state.owner,
+      source: state.source,
+      installType: state.installType,
+      llc: state.llc,
+      sortBy: state.sortBy,
+      compactMode: state.compactMode,
+      zoom: state.zoom,
+    }));
+  } catch {
+    // Ignore storage errors in private browsing or test environments
+  }
+}
+
 export function mountOpsCommandCenter(htmlOrSnapshot, options = {}) {
   const model = buildOpsModel(htmlOrSnapshot, options.todayIso);
   const $ = id => document.getElementById(id);
@@ -26,8 +59,12 @@ export function mountOpsCommandCenter(htmlOrSnapshot, options = {}) {
   const freshness = $('opsFreshness');
   const searchInput = $('opsSearch');
   const ownerSelect = $('opsOwner');
+  const sourceSelect = $('opsSource');
   const installTypeSelect = $('opsInstallType');
   const llcSelect = $('opsLlc');
+  const sortSelect = $('opsSort');
+  const compactToggle = $('opsCompactToggle');
+  const copyDigestBtn = $('opsCopyDigest');
   const startInput = $('opsStartDate');
   const endInput = $('opsEndDate');
   const zoomSelect = $('opsZoom');
@@ -46,17 +83,23 @@ export function mountOpsCommandCenter(htmlOrSnapshot, options = {}) {
   const drawerTabCustomer = $('drawerTabCustomer');
   const drawerBody = $('drawerBody');
 
+  const saved = loadPrefs();
+
   // Default window: -14 days to +30 days around today/asOfDate
   const state = {
     search: '',
-    owner: '',
-    installType: '',
-    llc: '',
+    owner: model.owners.includes(saved.owner) ? saved.owner : '',
+    source: ['form', 'thirsty_direct', 'give_back'].includes(saved.source) ? saved.source : '',
+    installType: model.installTypes.includes(saved.installType) ? saved.installType : '',
+    llc: model.llcGroups.includes(saved.llc) ? saved.llc : '',
+    sortBy: ['urgency', 'date', 'store'].includes(saved.sortBy) ? saved.sortBy : 'urgency',
+    compactMode: Boolean(saved.compactMode),
+    expandedStoreKeys: new Set(),
     problem: 'all',
     preset: 'window_45',
     startDate: addDaysIso(model.todayIso, -14),
     endDate: addDaysIso(model.todayIso, 30),
-    zoom: 'day',
+    zoom: saved.zoom === 'week' ? 'week' : 'day',
     selectedWoId: null,
     drawerMode: 'detail', // 'detail' | 'email' | 'manual'
     templateKind: 'auto', // 'auto' | 'parts' | 'followup'
@@ -71,18 +114,28 @@ export function mountOpsCommandCenter(htmlOrSnapshot, options = {}) {
     thirstyReportLink.hidden = false;
   }
 
-  // Populate Thirsty Owner, Install Type, and LLC dropdowns
+  // Populate Thirsty Owner, Install Type, and LLC dropdowns + restore saved preferences
   if (ownerSelect) {
     ownerSelect.innerHTML = '<option value="">All Thirsty Owners</option>' +
       model.owners.map(o => `<option value="${esc(o)}">${esc(o)}</option>`).join('');
+    ownerSelect.value = state.owner;
   }
+  if (sourceSelect) sourceSelect.value = state.source;
   if (installTypeSelect) {
     installTypeSelect.innerHTML = '<option value="">All Install Types</option>' +
       model.installTypes.map(t => `<option value="${esc(t)}">${esc(t)}</option>`).join('');
+    installTypeSelect.value = state.installType;
   }
   if (llcSelect) {
     llcSelect.innerHTML = '<option value="">All LLCs</option>' +
       model.llcGroups.map(g => `<option value="${esc(g)}">${esc(g)}</option>`).join('');
+    llcSelect.value = state.llc;
+  }
+  if (sortSelect) sortSelect.value = state.sortBy;
+  if (zoomSelect) zoomSelect.value = state.zoom;
+  if (compactToggle) {
+    compactToggle.classList.toggle('active', state.compactMode);
+    compactToggle.setAttribute('aria-pressed', String(state.compactMode));
   }
 
   if (startInput) startInput.value = state.startDate;
@@ -168,9 +221,23 @@ export function mountOpsCommandCenter(htmlOrSnapshot, options = {}) {
             <div class="fact-box"><span>Thirsty Owner</span><strong>${esc(wo.owner)}</strong></div>
             <div class="fact-box"><span>Assigned SP</span><strong>${esc(wo.assignedSpName || wo.agentCode || 'Unassigned')}</strong></div>
             <div class="fact-box"><span>Store # / ACN</span><strong>${esc(wo.storeNumber)} / ${esc(wo.acn || 'Missing')}</strong></div>
-            <div class="fact-box"><span>Package Scope</span><strong>${esc(wo.packageCode ? `${wo.packageCode} · ${wo.packageLabel}` : 'Standard')}</strong></div>
+            <div class="fact-box"><span>Package Scope</span><strong>${esc(wo.packageCode ? `${wo.packageCode} · ${wo.packageLabel}` : (wo.installType || 'Standard'))}</strong></div>
+            <div class="fact-box"><span>Intake Source</span><strong>${wo.intakeSource === 'thirsty_direct' ? 'Standard Inbound (Thirsty)' : 'FORM.com Request'}</strong></div>
           </div>
         </div>
+        ${Array.isArray(wo.milestones) && wo.milestones.length ? `
+        <div class="drawer-section">
+          <h3>Thirsty Milestones (${wo.milestones.filter(m => m.completed).length}/${wo.milestones.length} Complete)</h3>
+          <ul class="milestone-checklist">
+            ${wo.milestones.map(m => `
+              <li class="${m.completed ? 'ms-done' : 'ms-open'}">
+                <span class="ms-icon">${m.completed ? '✓' : '○'}</span>
+                <span class="ms-name">${esc(m.name)}</span>
+                ${m.dueDate ? `<span class="ms-due">${esc(formatDisplayDate(m.dueDate))}</span>` : ''}
+              </li>
+            `).join('')}
+          </ul>
+        </div>` : ''}
         <div class="drawer-section">
           <h3>Recommended Provider Contacts</h3>
           <div class="fact-box">
@@ -453,6 +520,8 @@ export function mountOpsCommandCenter(htmlOrSnapshot, options = {}) {
         zoom: state.zoom,
         todayIso: model.todayIso,
         selectedWoId: state.selectedWoId,
+        compactMode: state.compactMode,
+        expandedStoreKeys: state.expandedStoreKeys,
       }, {
         onSelectWo: (woId) => {
           state.selectedWoId = woId;
@@ -461,15 +530,50 @@ export function mountOpsCommandCenter(htmlOrSnapshot, options = {}) {
           render();
           renderDrawer();
         },
+        onToggleStore: (storeKey) => {
+          if (state.expandedStoreKeys.has(storeKey)) {
+            state.expandedStoreKeys.delete(storeKey);
+          } else {
+            state.expandedStoreKeys.add(storeKey);
+          }
+          render();
+        },
       });
     }
   }
 
   // Event listeners
   searchInput?.addEventListener('input', (e) => { state.search = e.target.value; render(); });
-  ownerSelect?.addEventListener('change', (e) => { state.owner = e.target.value; render(); });
-  installTypeSelect?.addEventListener('change', (e) => { state.installType = e.target.value; render(); });
-  llcSelect?.addEventListener('change', (e) => { state.llc = e.target.value; render(); });
+  ownerSelect?.addEventListener('change', (e) => { state.owner = e.target.value; savePrefs(state); render(); });
+  sourceSelect?.addEventListener('change', (e) => { state.source = e.target.value; savePrefs(state); render(); });
+  installTypeSelect?.addEventListener('change', (e) => { state.installType = e.target.value; savePrefs(state); render(); });
+  llcSelect?.addEventListener('change', (e) => { state.llc = e.target.value; savePrefs(state); render(); });
+  sortSelect?.addEventListener('change', (e) => { state.sortBy = e.target.value; savePrefs(state); render(); });
+  compactToggle?.addEventListener('click', () => {
+    state.compactMode = !state.compactMode;
+    state.expandedStoreKeys.clear();
+    compactToggle.classList.toggle('active', state.compactMode);
+    compactToggle.setAttribute('aria-pressed', String(state.compactMode));
+    savePrefs(state);
+    render();
+  });
+  copyDigestBtn?.addEventListener('click', async () => {
+    const {projects} = filterOpsModel(model, state);
+    const text = buildActionDigestText(projects, {
+      todayIso: model.todayIso,
+      owner: state.owner,
+      source: state.source,
+      problem: state.problem,
+    });
+    const orig = copyDigestBtn.textContent;
+    try {
+      await navigator.clipboard.writeText(text);
+      copyDigestBtn.textContent = 'Copied Digest ✓';
+    } catch {
+      copyDigestBtn.textContent = 'Copy Failed';
+    }
+    setTimeout(() => { copyDigestBtn.textContent = orig; }, 2200);
+  });
   startInput?.addEventListener('change', (e) => {
     state.startDate = e.target.value;
     state.preset = 'custom';
@@ -482,7 +586,7 @@ export function mountOpsCommandCenter(htmlOrSnapshot, options = {}) {
     document.querySelectorAll('.preset-btn').forEach(b => b.classList.remove('active'));
     render();
   });
-  zoomSelect?.addEventListener('change', (e) => { state.zoom = e.target.value; render(); });
+  zoomSelect?.addEventListener('change', (e) => { state.zoom = e.target.value; savePrefs(state); render(); });
   document.querySelectorAll('.preset-btn').forEach(btn => {
     btn.addEventListener('click', () => applyPreset(btn.dataset.preset));
   });
